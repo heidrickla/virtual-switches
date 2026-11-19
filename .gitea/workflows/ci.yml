@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   rust:
-    runs-on: ubuntu-latest
+    runs-on: rust-1.98
     # a hung run would hold the runner every forge repository shares: Gitea 1.24 holds a job to its
     # steps' limits, other runners to this one
     timeout-minutes: 60
@@ -78,18 +78,14 @@ jobs:
           echo "trailers: $n; stale refs: ${stale:-none}"
           test "$n" = "0" && test -z "$stale"
 
-      - name: toolchain (pinned)
-        timeout-minutes: 10
-        # rustup-init by version, checked against the digest its release publishes
+      # The runner image (heidrickla/forge-runner-image) carries the pinned toolchain and tools, so
+      # nothing is downloaded here; a stale image fails this step instead of running the gates.
+      - name: toolchain (runner image)
+        timeout-minutes: 5
         run: |
-          v=1.29.1
-          curl --proto '=https' --tlsv1.2 -sSf --max-time 120 -o rustup-init "https://static.rust-lang.org/rustup/archive/$v/x86_64-unknown-linux-gnu/rustup-init"
-          echo "dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71  rustup-init" | sha256sum -c -
-          chmod +x rustup-init
-          ./rustup-init -y --profile minimal --default-toolchain 1.98.1 --component clippy,rustfmt
-          rm rustup-init
-          "$HOME/.cargo/bin/rustc" --version | grep -F ' 1.98.1 '
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustc --version | grep -F ' 1.98.1 '
+          cargo deny --version | grep -F ' 0.20.2'
+          cargo nextest --version | grep -F ' 0.9.146'
 
       # the crate registry and target, kept between runs keyed on the toolchain and Cargo.lock. rust-cache
       # never hits on this runner: its cache version hashes the absolute target path, and the workspace
@@ -102,26 +98,6 @@ jobs:
             ~/.cargo/registry/cache
             target
           key: ${{ runner.os }}-target-1.98.1-${{ hashFiles('Cargo.lock') }}
-
-      # release binaries checked against the digests their releases publish, not a build on every run
-      - name: cargo-deny and cargo-nextest (pinned)
-        timeout-minutes: 5
-        run: |
-          fetch() {
-            curl -sSfL --max-time 120 -o "$1" "$2"
-            echo "$3  $1" | sha256sum -c -
-          }
-          v=0.20.2
-          d=cargo-deny-$v-x86_64-unknown-linux-musl
-          fetch "$d.tar.gz" "https://github.com/EmbarkStudios/cargo-deny/releases/download/$v/$d.tar.gz" 9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f
-          mkdir deny && tar -xzf "$d.tar.gz" -C deny
-          install -m 755 "$(find deny -type f -name cargo-deny)" "$HOME/.cargo/bin/"
-          cargo deny --version
-          n=cargo-nextest-0.9.146-x86_64-unknown-linux-musl.tar.gz
-          fetch "$n" "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.146/$n" b64617e8640624e8f9ba99819e37d7971154e97836d7ae4774fed4715501a6aa
-          mkdir nextest && tar -xzf "$n" -C nextest
-          install -m 755 "$(find nextest -type f -name cargo-nextest)" "$HOME/.cargo/bin/"
-          cargo nextest --version
 
       - name: dependencies
         timeout-minutes: 10
