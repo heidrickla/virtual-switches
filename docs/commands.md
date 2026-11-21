@@ -35,6 +35,7 @@ target/release/vswitch explain config-if "spanning-tree portfast trunk"
 | `corpus` | what the captures teach, compiled into the binary's tables | `--scan` finds a line |
 | `coverage` | lines real switches held that the books alone refuse | never |
 | `compile`, `compile-releases` | rebuild the grammars | never |
+| `grammar-diff` | two grammar folders and their help tables compared as parsed JSON | a difference |
 
 A failed read or a refused option exits 1 with its message on stderr.
 
@@ -257,5 +258,6 @@ Available in a build with a captures folder. Types every capture at its platform
 |---|---|
 | `compile <reference.json> <grammar.json[.gz]>` | `--guides <guides.json>`, `--references <refs.json>`, `--overrides <overrides.json>` |
 | `compile-releases <reference dir> <grammar dir>` | `--references <refs.json>`, `--overrides <overrides.json>` |
+| `grammar-diff <grammar dir> <grammar dir>` | none |
 
-`compile` builds one book's grammar from a command reference, then the configuration guides' procedure steps, the general references and the overrides, which have the last word. The file is gzip when its name ends in `.gz`, written without a timestamp so a recompile of the same sources writes the same bytes. `compile-releases` reads every `<dir>/cisco-<release>/<platform>-cr.json` with its guides, writes `<platform>-<release>.json.gz` into the grammar folder and the help tables into a `help` folder beside it.
+`compile` builds one book's grammar from a command reference, then the configuration guides' procedure steps, the general references and the overrides, which have the last word. The file is gzip when its name ends in `.gz`, written without a timestamp so a recompile of the same sources writes the same bytes. `compile-releases` reads every `<dir>/cisco-<release>/<platform>-cr.json` with its guides, writes `<platform>-<release>.json.gz` into the grammar folder and the help tables into a `help` folder beside it. `grammar-diff` compares two grammar folders, and the `help` folders beside them, as parsed JSON: a line per command only in one, per command whose fields differ (naming the fields), per help entry that differs, and for the commands' order and the transitions.

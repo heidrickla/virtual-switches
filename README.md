@@ -63,6 +63,7 @@ target/release/vswitch lab tests/example-lab.toml
 | `coverage` | the capture lines the books alone refuse |
 | `releases` | the releases each book has a grammar for |
 | `compile`, `compile-releases` | rebuild the grammars |
+| `grammar-diff` | two grammar folders compared command by command |
 
 ## Documentation
 

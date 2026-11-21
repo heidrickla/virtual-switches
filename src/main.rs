@@ -18,6 +18,7 @@ mod device;
 mod evidence;
 mod filter;
 mod generate;
+mod grammar_diff;
 mod grammars;
 mod hazards;
 mod lab;
@@ -105,6 +106,9 @@ const USAGE: &str = "usage:
                   [--overrides <overrides.json>]
   vswitch compile-releases <reference dir> <grammar dir> [--references <refs.json>] [--overrides <overrides.json>]
                                                  every <dir>/cisco-<release>/<platform>-cr.json and its guides
+  vswitch grammar-diff <grammar dir> <grammar dir>
+                                                 two grammar folders and the help folders beside them, compared
+                                                 command by command as parsed JSON; exit 1 on a difference
 <members>: models joined by ',' (member 1 first), each with an optional '+<network module>' and an
   optional '<number>=' prefix (a Catalyst 9400 line card's slot: 2=C9400-LC-24XS),
   default C9300X-24Y+C9300X-NM-4C,C9300X-24Y+C9300X-NM-4C
@@ -919,6 +923,10 @@ fn run(args: &[String]) -> Result<bool, String> {
                 // every session the book's switches answered: `<host>-show.log` and the labs'
                 // `<host>-session-<name>.log`
                 let logs = capture_files(out, book, ".log");
+                let overrides = match arg(args, "--overrides") {
+                    Some(p) => Some(std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?),
+                    None => None,
+                };
                 // general IOS commands the book's own switches and guides attest, as the general
                 // references document them at each release
                 if let Some(refs) = &general_refs {
@@ -927,12 +935,6 @@ fn run(args: &[String]) -> Result<bool, String> {
                         .map(|(_, c)| c)
                         .collect();
                     let sessions: Vec<String> = logs.iter().map(|(_, c)| c.clone()).collect();
-                    let overrides = match arg(args, "--overrides") {
-                        Some(p) => {
-                            Some(std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?)
-                        }
-                        None => None,
-                    };
                     for (r, g) in &mut built {
                         let gen_r = match general.entry(*r) {
                             std::collections::btree_map::Entry::Occupied(e) => e.into_mut(),
@@ -961,22 +963,29 @@ fn run(args: &[String]) -> Result<bool, String> {
                         // the platform's patches of a command its books lacked and the general
                         // references lent (the C9300's `show spanning-tree` at 16.x)
                         if let Some(t) = &overrides {
-                            let mut o: serde_json::Value =
-                                serde_json::from_str(t).map_err(|e| format!("--overrides: {e}"))?;
-                            if let Some(cs) = o["commands"].as_array_mut() {
-                                cs.retain(|c| {
-                                    c["platform"].as_str() == Some(g.platform.as_str())
-                                        && c["lines"].as_array().is_none_or(|l| l.is_empty())
-                                        && !c["remove"].as_bool().unwrap_or(false)
-                                        && names
-                                            .iter()
-                                            .any(|n| c["name"].as_str() == Some(n.as_str()))
-                                });
-                            }
-                            if o["commands"].as_array().is_some_and(|c| !c.is_empty()) {
-                                compile::apply_overrides(g, &o.to_string(), &Default::default())?;
-                            }
+                            let patched = compile::patch_borrowed(g, t, &names)?;
+                            println!(
+                                "== {book} {r}: {} platform patches on them: {}",
+                                patched.len(),
+                                patched.join(", ")
+                            );
                         }
+                    }
+                    // across the book's releases, so a name the book helps anywhere keeps its wording
+                    let helped = compile::books_help(
+                        built.iter().map(|(_, g)| g),
+                        "Cisco IOS general references",
+                    );
+                    for (r, g) in &mut built {
+                        let Some(gen_r) = general.get(r) else {
+                            continue;
+                        };
+                        let filled = compile::help_from_general(g, &gen_r.engine.grammar, &helped);
+                        println!(
+                            "== {book} {r}: {} override commands with the general references' help: {}",
+                            filled.len(),
+                            filled.join(", ")
+                        );
                     }
                 }
                 // general IOS commands a capture of the book's switches uses, from the donor book
@@ -1005,6 +1014,14 @@ fn run(args: &[String]) -> Result<bool, String> {
                             dg.release,
                             names.join(", ")
                         );
+                        if let Some(t) = &overrides {
+                            let patched = compile::patch_borrowed(g, t, &names)?;
+                            println!(
+                                "== {book} {r}: {} platform patches on them: {}",
+                                patched.len(),
+                                patched.join(", ")
+                            );
+                        }
                     }
                 }
                 done.insert(book, built.clone());
@@ -1026,6 +1043,18 @@ fn run(args: &[String]) -> Result<bool, String> {
                 println!("help for {} commands -> {}", help.len(), path.display());
             }
             Ok(true)
+        }
+        Some("grammar-diff") => {
+            // two grammar folders, and the help folders beside them, compared as parsed JSON
+            let (Some(a), Some(b)) = (args.get(1), args.get(2)) else {
+                return Err(USAGE.into());
+            };
+            let lines = grammar_diff::folders(std::path::Path::new(a), std::path::Path::new(b))?;
+            for l in &lines {
+                println!("{l}");
+            }
+            println!("{} differences", lines.len());
+            Ok(lines.is_empty())
         }
         Some("examples") => {
             let canonical = args.iter().any(|a| a == "--canonical");

@@ -1522,6 +1522,71 @@ pub fn borrow_general(
         .collect()
 }
 
+/// The patches scoped to the grammar's platform, applied to the commands a later step borrowed
+/// (`borrow_general`, `borrow_commands`): the overrides run before those steps, so a platform's patch
+/// would miss a command that arrives after them (the 9300 16.5 books' `show spanning-tree`). Returns
+/// the names patched.
+pub fn patch_borrowed(
+    g: &mut Grammar,
+    text: &str,
+    names: &[String],
+) -> Result<Vec<String>, String> {
+    let mut o: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    if let Some(cs) = o["commands"].as_array_mut() {
+        cs.retain(|c| {
+            c["platform"].as_str() == Some(g.platform.as_str())
+                && !c["remove"].as_bool().unwrap_or(false)
+                && c["lines"].as_array().is_none_or(Vec::is_empty)
+                && c["name"]
+                    .as_str()
+                    .is_some_and(|n| names.iter().any(|x| x == n))
+        });
+    }
+    apply_overrides(g, &o.to_string(), &BTreeSet::new()).map(|(applied, _)| applied)
+}
+
+/// The names a book's own sources give help at some release: help on any command not borrowed from the
+/// general references (a replacement keeps the help of the book's command it replaces).
+pub fn books_help<'a>(
+    grammars: impl IntoIterator<Item = &'a Grammar>,
+    general: &str,
+) -> BTreeSet<String> {
+    let borrowed = format!("{general}: ");
+    grammars
+        .into_iter()
+        .flat_map(|g| &g.commands)
+        .filter(|c| !c.help.is_empty() && !c.source.starts_with(&borrowed))
+        .map(|c| c.name.clone())
+        .collect()
+}
+
+/// An override's command with no help takes the help of the general references' commands of its name,
+/// unless the book gives that name help at another release (`books_help`), whose wording the help table
+/// keeps: a command only the general references document has none in the books (C9200's
+/// `device-sensor filter-list dhcp`). Returns the names filled.
+pub fn help_from_general(
+    g: &mut Grammar,
+    general: &Grammar,
+    books_help: &BTreeSet<String>,
+) -> Vec<String> {
+    let mut filled = Vec::new();
+    for c in g.commands.iter_mut().filter(|c| {
+        c.source == "data/overrides.json" && c.help.is_empty() && !books_help.contains(&c.name)
+    }) {
+        let help: BTreeMap<String, String> = general
+            .commands
+            .iter()
+            .filter(|x| x.name == c.name)
+            .flat_map(|x| x.help.clone())
+            .collect();
+        if !help.is_empty() {
+            c.help = help;
+            filled.push(c.name.clone());
+        }
+    }
+    filled
+}
+
 /// The lines a session typed that the switch answered without an error (`%`) and the grammar refuses,
 /// lowercase, each with the mode it is borrowed for: a command at `>` or `#` as a privileged one (the
 /// 15.0(2)SE book lacks `show ip interface brief`, which the lab 2960G answers), and `do <command>`
@@ -2644,6 +2709,85 @@ mod tests {
             .find(|c| c.name == "interface (VLAN)")
             .unwrap();
         assert_eq!(c.modes, ["conf-x"]);
+    }
+
+    #[test]
+    fn a_platform_patch_reaches_a_command_borrowed_after_the_overrides() {
+        let patches = r#"{"commands": [
+            {"name": "show spanning-tree", "platform": "Catalyst 9300",
+             "adds": ["show spanning-tree vlan <vlan-id> bridge"], "evidence": "9300"},
+            {"name": "show spanning-tree", "platform": "Catalyst 9200",
+             "adds": ["show spanning-tree bridge"], "evidence": "9200"},
+            {"name": "hostname", "platform": "Catalyst 9300", "evidence": "not borrowed"},
+            {"name": "vtp", "platform": "Catalyst 9300", "lines": ["vtp mode <m>"], "evidence": "x"}]}"#;
+        let mut g = book(vec![
+            command("hostname", "config", "hostname <name>", None),
+            command("show spanning-tree", "#", "show spanning-tree", None),
+        ]);
+        g.platform = "Catalyst 9300".into();
+        let applied = patch_borrowed(&mut g, patches, &["show spanning-tree".into()]).unwrap();
+        assert_eq!(applied, ["show spanning-tree"]);
+        let st = &g.commands[1];
+        let texts: Vec<&str> = st.lines.iter().map(|l| l.text.as_str()).collect();
+        assert_eq!(
+            texts,
+            [
+                "show spanning-tree",
+                "show spanning-tree vlan <vlan-id> bridge"
+            ]
+        );
+        assert_eq!(st.evidence.as_deref(), Some("9300"));
+        // the command it did not borrow, and an entry with lines, are the overrides step's
+        assert_eq!(g.commands[0].evidence, None);
+        assert!(!g.commands.iter().any(|c| c.name == "vtp"));
+    }
+
+    #[test]
+    fn an_override_s_command_takes_the_general_references_help_only_when_the_book_gives_none() {
+        let dhcp = "device-sensor filter-list dhcp list <n>";
+        let mdns = "service-list mdns-sd <name> permit <n>";
+        let mut general = book(vec![
+            command("device-sensor filter-list dhcp", "config", dhcp, None),
+            command("hostname", "config", "hostname <name>", None),
+            command("vtp", "config", "vtp mode <m>", None),
+            command("service-list mdns-sd", "config", mdns, None),
+        ]);
+        for c in &mut general.commands {
+            c.help = BTreeMap::from([("x".into(), "general".into())]);
+        }
+        let mut g = book(vec![
+            command("device-sensor filter-list dhcp", "config", dhcp, None),
+            command("hostname", "config", "hostname <name>", None),
+            command("vtp", "config", "vtp mode <m>", None),
+            command("service-list mdns-sd", "config", mdns, None),
+        ]);
+        for i in [0, 2, 3] {
+            g.commands[i].source = "data/overrides.json".into();
+        }
+        g.commands[2].help = BTreeMap::from([("mode".into(), "own".into())]);
+        // another release's book gives `service-list mdns-sd` help; one borrowed from the general
+        // references gives `device-sensor filter-list dhcp` none of the book's
+        let mut other = book(vec![
+            command("service-list mdns-sd", "config", mdns, None),
+            command("device-sensor filter-list dhcp", "config", dhcp, None),
+        ]);
+        other.commands[0].help = BTreeMap::from([("permit".into(), "book".into())]);
+        other.commands[1].source = "Cisco IOS general references: t".into();
+        other.commands[1].help = BTreeMap::from([("list".into(), "general".into())]);
+        let helped = books_help([&g, &other], "Cisco IOS general references");
+        assert_eq!(
+            helped,
+            BTreeSet::from(["vtp".to_string(), "service-list mdns-sd".to_string()])
+        );
+        assert_eq!(
+            help_from_general(&mut g, &general, &helped),
+            ["device-sensor filter-list dhcp"]
+        );
+        assert_eq!(g.commands[0].help["x"], "general");
+        // a book's own command, an override's with help of its own, and one the book helps elsewhere
+        assert!(g.commands[1].help.is_empty());
+        assert_eq!(g.commands[2].help["mode"], "own");
+        assert!(g.commands[3].help.is_empty());
     }
 
     #[test]

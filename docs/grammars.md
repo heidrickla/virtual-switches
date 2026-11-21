@@ -88,6 +88,21 @@ target/release/vswitch compile reference/cisco-17.15/c9300-cr.json data/grammars
 
 A grammar is written without a timestamp, so a recompile of the same sources writes the same bytes. `compile` lists the overrides a release does not take.
 
+### Changing a grammar
+
+A grammar changes through the compiler or `data/overrides.json`, never by editing a grammar file, so a recompile of the committed sources gives the committed grammars.
+
+```
+VSWITCH_CAPTURES=../virtual-switches-captures/live target/release/vswitch compile-releases reference <scratch>/grammars --references reference/ios-xe-cr.json --overrides data/overrides.json
+target/release/vswitch grammar-diff data/grammars <scratch>/grammars
+```
+
+| Step | Detail |
+|---|---|
+| Compile | into a scratch folder, with the captures `VSWITCH_CAPTURES` names; without them the general commands the captures attest drop out |
+| Compare | `grammar-diff` names each command that differs and its fields, each help entry, the commands' order and the transitions; it exits 1 on a difference |
+| Commit | the differences are the commands the change names; the scratch folder's `grammars` and `help` replace `data/grammars` and `data/help` |
+
 ### Order of compilation
 
 | Step | Detail |
@@ -97,8 +112,8 @@ A grammar is written without a timestamp, so a recompile of the same sources wri
 | 3 | the overrides, which have the last word |
 | 4 | syntax lines that start with an argument are dropped and counted |
 | 5 | submodes a release's examples show too seldom are taken from the nearest release of the same book |
-| 6 | general commands the platform's captures, sessions and guides attest are taken from the general references |
-| 7 | donor commands, for the books that have a donor |
+| 6 | general commands the platform's captures, sessions and guides attest are taken from the general references, with the platform's patches; an override's command with no help takes the general references' help for its name where the book gives that name no help at any release |
+| 7 | donor commands, for the books that have a donor, with the platform's patches |
 | 8 | help moves to the book's help table |
 
 ## Compile rules
@@ -202,7 +217,7 @@ A grammar is written without a timestamp, so a recompile of the same sources wri
 | Patch | the command exists |
 | Replacement or addition | the book documents the lines the override `corrects`, the release's example lines type the command at one of its modes, or its books show the command as a configuration line |
 | Submode text | a command enters the submode: an override for a data mode applies wherever a command enters that mode (the SSH public key's `key data`) |
-| With `platform` | the platform matches, and the entry has lines or removes, or the release has the command |
+| With `platform` | the platform matches, and the entry has lines or removes, or the release has the command; a patch also reaches the command when step 6 or 7 borrows it |
 | In the general references | the references' own lines and examples call for it (`certificate` under a chain with `self-signed` and `ca`; `crypto pki trustpoint` with `redundancy` optional, entering `ca-trustpoint`) |
 
 A patch reaches every command of its name. `compile` lists the overrides a release does not take.
