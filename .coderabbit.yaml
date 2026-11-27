@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Merges with the central configuration in heidrickla/coderabbit: entries here come
+# first, and central rules whose path or name is not repeated here still apply.
+inheritance: true
+
+reviews:
+  path_filters:
+    - "!data/corpus.json.gz"
+  path_instructions:
+    - path: "src/**/*.rs"
+      instructions: >-
+        Command syntax and output follow what real switches printed, then
+        Cisco's documentation. Do not suggest changing a command's syntax,
+        keywords, help text or output format unless the PR adds a device capture
+        that shows it; a capture overrides the documentation. Flag parser
+        changes that accept input a real switch rejects, or reject input it
+        accepts.
+    - path: "data/**"
+      instructions: >-
+        Grammar and override data come from captures and documentation. Flag an
+        entry whose platform or release range is wider than its source.
