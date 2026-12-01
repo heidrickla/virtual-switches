@@ -6,7 +6,7 @@ name: checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'queue/**']
     paths:
       - "src/**"
       - "data/**"
