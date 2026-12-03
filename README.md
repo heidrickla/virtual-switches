@@ -109,8 +109,8 @@ They are drawn at 100x30 in Windows Terminal's Campbell scheme; `cargo test --te
 | [Grammars](docs/grammars.md) | sources, compile rules, overrides, matching |
 | [Captures](docs/captures.md) | the secret sweep, real switches, the corpus, crawls and sweeps, capture, changes, probe |
 | [Testing](docs/testing.md) | the test suite, CI, terminal tests |
-| [Contributing](docs/contributing.md) | the checks and rules for a change |
+| [Development](docs/development.md) | the checks and rules for a change |
 
-## License and contributing
+## License and development
 
-[MIT](LICENSE). [Contributing](docs/contributing.md) covers the checks a change passes.
+[MIT](LICENSE). [Development](docs/development.md) covers the checks a change passes.
