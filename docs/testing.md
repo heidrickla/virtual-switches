@@ -55,7 +55,7 @@ A build reads captures from the folder `VSWITCH_CAPTURES` names, else from `../v
 
 | Trigger | Condition |
 |---|---|
-| push to main | the push changes `src/`, `data/`, `tests/`, `tools/extract-releases.js`, `docs/*.md`, `build.rs`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `.config/` or `.gitea/workflows/` |
+| push to main or a `queue/**` branch | the push changes `src/`, `data/`, `tests/`, `tools/extract-releases.js`, `docs/*.md`, `build.rs`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `.config/` or `.gitea/workflows/` |
 | by hand | `workflow_dispatch` |
 | weekly | Monday 04:23 UTC |
 
@@ -68,9 +68,8 @@ The job stops at 60 minutes. Each step carries its own limit, and the checks tha
 | checkout, full history | 5 min | every run |
 | line endings: files listed, none stored with CRLF | 2 min | every run |
 | attribution: no co-author or generated-with trailer on any ref, no `refs/original/` or backup ref; commits are counted first and the matcher must find a trailer written to test it | 2 min | push and by hand |
-| toolchain, pinned to Rust 1.98.1 | 10 min | every run |
+| toolchain and tools: the runner image (`heidrickla/forge-runner-image`) carries Rust 1.98.1, cargo-deny 0.20.2 and cargo-nextest 0.9.146, and the step fails when the image holds other versions; nothing is downloaded | 5 min | every run |
 | the crate registry and `target`, restored and saved by `actions/cache` under a key of the toolchain and `Cargo.lock` (rust-cache hashes the absolute target path into its cache version, and the runner's workspace path changes every run) | 10 min | every run |
-| cargo-deny 0.20.2 and cargo-nextest 0.9.146 release binaries, checked against their published SHA-256 digests | 5 min | every run |
 | `cargo deny check` | 10 min | every run |
 | `cargo fmt --check` | 5 min | push and by hand |
 | `cargo clippy --locked --all-targets -- -D warnings` | 20 min | push and by hand |
