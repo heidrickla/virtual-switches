@@ -51,6 +51,8 @@ A build reads captures from the folder `VSWITCH_CAPTURES` names, else from `../v
 
 ## CI
 
+GitHub Actions runs the dependency, format, lint and test checks on a hosted Ubuntu runner with Rust 1.98.1. It sets `VSWITCH_CAPTURES` to a location without captures and runs the public host test suite with the lockfile and the `ci-test` profile.
+
 `.gitea/workflows/ci.yml` runs on the forge's shared runner, which has capacity 1, Linux labels only and 4 CPUs a job.
 
 | Trigger | Condition |

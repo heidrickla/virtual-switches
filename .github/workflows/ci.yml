@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  public-tests:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+      VSWITCH_CAPTURES: ${{ runner.temp }}/no-private-captures
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust and test tools
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal --component clippy --component rustfmt
+          test ! -d "$VSWITCH_CAPTURES"
+          cd "$RUNNER_TEMP"
+          deny=cargo-deny-0.20.2-x86_64-unknown-linux-musl
+          nextest=cargo-nextest-0.9.146-x86_64-unknown-linux-musl.tar.gz
+          curl -fsSLO "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.20.2/$deny.tar.gz"
+          curl -fsSLO "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.146/$nextest"
+          echo "9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f  $deny.tar.gz" | sha256sum -c -
+          echo "b64617e8640624e8f9ba99819e37d7971154e97836d7ae4774fed4715501a6aa  $nextest" | sha256sum -c -
+          tar -xzf "$deny.tar.gz" --strip-components=1 -C "$HOME/.cargo/bin" "$deny/cargo-deny"
+          mkdir nextest-dist
+          tar -xzf "$nextest" -C nextest-dist
+          install -m 755 "$(find nextest-dist -type f -name cargo-nextest)" "$HOME/.cargo/bin/"
+
+      - run: cargo +1.98.1 fmt --check
+      - run: cargo +1.98.1 clippy --locked --all-targets -- -D warnings
+      - run: cargo +1.98.1 deny check
+      - run: cargo +1.98.1 nextest run --locked --cargo-profile ci-test --profile ci
