@@ -15,14 +15,15 @@ jobs:
     timeout-minutes: 30
     env:
       CARGO_INCREMENTAL: "0"
-      VSWITCH_CAPTURES: ${{ runner.temp }}/no-private-captures
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Rust and test tools
         run: |
+          captures="$RUNNER_TEMP/no-private-captures"
+          test ! -e "$captures"
+          printf 'VSWITCH_CAPTURES=%s\n' "$captures" >> "$GITHUB_ENV"
           rustup toolchain install 1.98.1 --profile minimal --component clippy --component rustfmt
-          test ! -d "$VSWITCH_CAPTURES"
           cd "$RUNNER_TEMP"
           deny=cargo-deny-0.20.2-x86_64-unknown-linux-musl
           nextest=cargo-nextest-0.9.146-x86_64-unknown-linux-musl.tar.gz
