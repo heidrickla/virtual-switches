@@ -39,4 +39,6 @@ jobs:
       - run: cargo +1.98.1 fmt --check
       - run: cargo +1.98.1 clippy --locked --all-targets -- -D warnings
       - run: cargo +1.98.1 deny check
-      - run: cargo +1.98.1 nextest run --locked --cargo-profile ci-test --profile ci
+      - run: >-
+          cargo +1.98.1 nextest run --locked
+          --cargo-profile ci-test --profile ci
