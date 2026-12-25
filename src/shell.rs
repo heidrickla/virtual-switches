@@ -8744,9 +8744,9 @@ mod tests {
     #[test]
     fn the_ssh_pubkey_chain_walks_its_conf_submodes() {
         let r = crate::release::Release::parse("17.15").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9300", r).unwrap());
+        let e = Engine::shared("c9300", r);
         let stack = crate::platform::parse_stack("C9300-48P").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.frames.push(Frame::top("config"));
         for (line, mode) in [
             ("ip ssh pubkey-chain", "conf-ssh-pubkey"),
@@ -8770,9 +8770,9 @@ mod tests {
         // (c9200 17.15 capture 5), for a class map no capture holds
         for (release, indent) in [("17.12", "  "), ("17.15", " ")] {
             let r = crate::release::Release::parse(release).unwrap();
-            let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+            let e = Engine::shared("c9200", r);
             let stack = crate::platform::parse_stack("C9200-24P").unwrap();
-            let mut s = Session::new(&e, Device::new(stack));
+            let mut s = Session::new(e, Device::new(stack));
             s.frames.push(Frame::top("config"));
             for line in ["class-map match-any lab-class", "description lab traffic"] {
                 assert_eq!(s.type_line(line).1, Result::Ok, "{release}: {line}");
@@ -8791,9 +8791,9 @@ mod tests {
         // the lab C9200L-48T-4G (17.6.4) held these where its books leave them out or place them
         // in other modes (`data/overrides.json`, platform Catalyst 9200)
         let r = crate::release::Release::parse("17.6").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+        let e = Engine::shared("c9200", r);
         let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.frames.push(Frame::top("config"));
         for (line, mode) in [
             ("ip rcmd rcp-enable", "config"),
@@ -8869,9 +8869,9 @@ mod tests {
         // books leave them out, run their keywords together or give them other modes
         // (`data/overrides.json`, platform Catalyst 9200)
         let r = crate::release::Release::parse("17.6").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+        let e = Engine::shared("c9200", r);
         let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.frames.push(Frame::top("config"));
         for (line, mode) in [
             // the switch took the AAA lines below on a base holding `aaa new-model`
@@ -9018,9 +9018,9 @@ mod tests {
         // network-advantage, from global configuration and as a block after a named EIGRP one,
         // and refused `router lisp` under `lisp` at network-essentials
         let r = crate::release::Release::parse("17.6").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+        let e = Engine::shared("c9200", r);
         let stack = || crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-        let mut s = Session::new(&e, Device::new(stack()));
+        let mut s = Session::new(e, Device::new(stack()));
         s.boot_level = Some("network-advantage".into());
         for (line, mode) in [
             ("enable", "privileged"),
@@ -9042,7 +9042,7 @@ mod tests {
         let (out, r) = s.type_line("ipv4 map-cache-limit 11265");
         assert_eq!(r, Result::Error, "{out:?}");
         assert_eq!(s.mode(), "config-router-lisp");
-        let mut s = Session::new(&e, Device::new(stack()));
+        let mut s = Session::new(e, Device::new(stack()));
         s.boot_level = Some("network-essentials".into());
         for line in ["enable", "configure terminal"] {
             assert_eq!(s.type_line(line).1, Result::Ok, "{line}");
@@ -9058,9 +9058,9 @@ mod tests {
         // the lab C9200L-48T-4G (17.15.6): its own RP on Loopback0, PIM on Vlan10, Tunnel0
         // configured, so PIM's register tunnels are Tunnel1 and Tunnel2, the decapsulation one
         let r = crate::release::Release::parse("17.15").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+        let e = Engine::shared("c9200", r);
         let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.boot_level = Some("network-advantage".into());
         for line in [
             "enable",
@@ -9127,11 +9127,11 @@ mod tests {
         // the lab C9200L-48T-4G (17.15.6) at network-advantage on an empty `router lisp`
         let session = |release: &str| {
             let r = crate::release::Release::parse(release).unwrap();
-            Engine::new(crate::grammars::grammar("c9200", r).unwrap())
+            Engine::shared("c9200", r)
         };
         let e = session("17.15");
         let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-        let mut s = Session::new(&e, Device::new(stack.clone()));
+        let mut s = Session::new(e, Device::new(stack.clone()));
         s.boot_level = Some("network-advantage".into());
         // with no `router lisp` every LISP line of the sweep printed `% LISP is not running.`, a
         // deprecated one with no banner, a VRF or VLAN named bare read first (the essentials base)
@@ -9225,7 +9225,7 @@ mod tests {
         let (out, _) = s.type_line("show lisp instance-id 0 ipv4 database");
         assert_ne!(out.first().map(String::as_str), Some(rule), "{out:?}");
         let e = session("17.6");
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.boot_level = Some("network-advantage".into());
         for line in ["enable", "configure terminal", "router lisp", "end"] {
             assert_eq!(s.type_line(line).1, Result::Ok, "{line}");
@@ -9239,9 +9239,9 @@ mod tests {
         // the lab C9200L-48T-4G (17.6.4, network-advantage) ran `router bgp 65000` after `router
         // isis`: its 17.6 books lack `router bgp`, which its crawl reads in global configuration
         let r = crate::release::Release::parse("17.6").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+        let e = Engine::shared("c9200", r);
         let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.boot_level = Some("network-advantage".into());
         for (line, mode) in [
             ("enable", "privileged"),
@@ -9276,9 +9276,9 @@ mod tests {
         // the lab WS-C2960X-24PS-L (15.2(2)E5, lanbase) refused `key chain TESTMS macsec` at
         // `macsec`; its book holds no `key chain`, which its crawl entered as `key chain 10`
         let r = crate::release::Release::parse("15.2(2)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         for line in ["enable", "configure terminal"] {
             assert_eq!(s.type_line(line).1, Result::Ok, "{line}");
         }
@@ -9301,9 +9301,9 @@ mod tests {
         // (15.2(7)E0a), the state its crawl ran in
         for release in ["15.2(2)E", "15.2(7)E"] {
             let r = crate::release::Release::parse(release).unwrap();
-            let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+            let e = Engine::shared("c2960x", r);
             let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-            let mut s = Session::new(&e, Device::new(stack));
+            let mut s = Session::new(e, Device::new(stack));
             let lines = [
                 "authentication port-control auto",
                 "mab",
@@ -9357,9 +9357,9 @@ mod tests {
         // with what the configuration lacked (`data/overrides.json`, platform Catalyst 9200)
         for release in ["17.6", "17.15"] {
             let r = crate::release::Release::parse(release).unwrap();
-            let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+            let e = Engine::shared("c9200", r);
             let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-            let mut s = Session::new(&e, Device::new(stack));
+            let mut s = Session::new(e, Device::new(stack));
             s.boot_level = Some("network-advantage".into());
             let said = |s: &mut Session<'_>, line: &str| -> Vec<String> {
                 let (out, r) = s.type_line(line);
@@ -9692,9 +9692,9 @@ mod tests {
     fn a_c9200l_refuses_a_port_mode_change_under_port_control_and_an_auth_proxy_rule_it_lacks() {
         // the lab C9200L-48T-4G (17.6.4)
         let r = crate::release::Release::parse("17.6").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+        let e = Engine::shared("c9200", r);
         let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         let said = |s: &mut Session, line: &str| {
             let (out, r) = s.type_line(line);
             assert_eq!(r, Result::Error, "{line}: {out:?}");
@@ -9749,9 +9749,9 @@ mod tests {
     fn an_auth_proxy_rule_a_port_names_undefined_is_refused_on_the_lab_c9200_images_alone() {
         let at = |release: &str| {
             let r = crate::release::Release::parse(release).unwrap();
-            let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+            let e = Engine::shared("c9200", r);
             let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-            let mut s = Session::new(&e, Device::new(stack));
+            let mut s = Session::new(e, Device::new(stack));
             for line in [
                 "enable",
                 "configure terminal",
@@ -9781,9 +9781,9 @@ mod tests {
     fn a_certificate_s_hex_is_read_until_quit_and_prints_as_typed() {
         // a 9300 at 17.15, no capture of whose chains vswitch holds
         let r = crate::release::Release::parse("17.15").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9300", r).unwrap());
+        let e = Engine::shared("c9300", r);
         let stack = crate::platform::parse_stack("C9300-48P").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.frames.push(Frame::top("config"));
         // a trustpoint's lines in its own mode, before the chain that names it
         for line in [
@@ -9820,9 +9820,9 @@ mod tests {
     fn a_keyword_its_book_leaves_bare_is_described_as_switches_described_it() {
         // no 9300 at 17.15 was asked `show ?`; the 9200s were
         let r = crate::release::Release::parse("17.15").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9300", r).unwrap());
+        let e = Engine::shared("c9300", r);
         let stack = crate::platform::parse_stack("C9300-48P").unwrap();
-        let s = Session::new(&e, Device::new(stack));
+        let s = Session::new(e, Device::new(stack));
         let row = |text: &str, word: &str| {
             s.help(text)
                 .into_iter()
@@ -9835,9 +9835,9 @@ mod tests {
         // an EXEC answer describes no configuration mode's keyword (c2960x 15.2(7)E capture 7's `>?` says
         // `exit  Exit from the EXEC`; at `(config)#` IOS leaves EXEC)
         let r = crate::release::Release::parse("15.2(7)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-48FPD-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         assert!(s.help("").iter().any(|l| l.ends_with("Exit from the EXEC")));
         s.type_line("configure terminal");
@@ -9857,9 +9857,9 @@ mod tests {
     #[test]
     fn a_command_kept_once_per_instance_keeps_each_line_typed() {
         let r = crate::release::Release::parse("15.2(7)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-48FPD-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.frames.push(Frame::top("config"));
         // c2960x 15.2(7)E capture 9 peers with two servers; an SVI relays DHCP to two
         for line in [
@@ -9883,9 +9883,9 @@ mod tests {
     }
 
     /// A 9300 at 17.15, its books' grammar.
-    fn c9300() -> Engine {
+    fn c9300() -> &'static Engine {
         let r = crate::release::Release::parse("17.15").unwrap();
-        Engine::new(crate::grammars::grammar("c9300", r).unwrap())
+        Engine::shared("c9300", r)
     }
 
     /// `c9300` with no donor answering, so the books answer where the image holds nothing.
@@ -9924,7 +9924,7 @@ mod tests {
     fn a_later_value_of_a_setting_replaces_the_earlier() {
         let e = c9300();
         let s = configured(
-            &e,
+            e,
             &[
                 "spanning-tree mode rapid-pvst",
                 "spanning-tree mode mst",
@@ -9965,7 +9965,7 @@ mod tests {
     fn an_instance_is_named_by_its_arguments_not_by_what_it_sets() {
         let e = c9300();
         let mut s = configured(
-            &e,
+            e,
             &[
                 "username admin privilege 15 secret 0 INVENTED1",
                 "username admin secret 0 INVENTED2",
@@ -10030,7 +10030,7 @@ mod tests {
     fn no_turns_off_its_own_command_and_leaves_the_longer_ones() {
         let e = c9300();
         let s = configured(
-            &e,
+            e,
             &[
                 "ip dhcp snooping vlan 10",
                 "ip dhcp snooping",
@@ -10066,7 +10066,7 @@ mod tests {
     fn no_naming_an_instance_s_first_words_removes_every_instance_they_begin() {
         let e = c9300();
         let mut s = configured(
-            &e,
+            e,
             &[
                 "ip prefix-list LAN seq 5 permit 10.0.0.0/8",
                 "ip prefix-list LAN seq 10 permit 192.168.0.0/16",
@@ -10085,7 +10085,7 @@ mod tests {
     fn each_neighbor_and_network_keeps_its_own_lines() {
         let e = c9300();
         let s = configured(
-            &e,
+            e,
             &[
                 "router bgp 65000",
                 "neighbor 10.0.0.1 remote-as 65001",
@@ -10143,7 +10143,7 @@ mod tests {
     fn no_in_a_section_removes_the_line_it_negates() {
         let e = c9300();
         let s = configured(
-            &e,
+            e,
             &[
                 "router bgp 65000",
                 "address-family ipv4",
@@ -10169,7 +10169,7 @@ mod tests {
     fn a_section_closes_however_it_is_left_and_its_block_s_lines_print_first() {
         let e = c9300();
         let s = configured(
-            &e,
+            e,
             &[
                 "router bgp 65000",
                 "neighbor 10.0.0.1 remote-as 65001",
@@ -10221,7 +10221,7 @@ mod tests {
     fn an_interface_typed_in_another_block_s_mode_opens_its_own_block() {
         let e = c9300();
         let mut s = configured(
-            &e,
+            e,
             &[
                 "vtp mode transparent",
                 "vlan 10",
@@ -10289,7 +10289,7 @@ mod tests {
     fn an_interface_is_one_block_however_its_name_is_spaced_and_must_be_on_the_stack() {
         let e = c9300();
         let mut s = configured(
-            &e,
+            e,
             &[
                 "interface vlan 20",
                 "description a",
@@ -10335,7 +10335,7 @@ mod tests {
     #[test]
     fn a_range_with_an_end_the_stack_does_not_have_is_refused_without_naming_each_port() {
         let e = c9300();
-        let mut s = configured(&e, &[]);
+        let mut s = configured(e, &[]);
         for line in [
             "interface range GigabitEthernet1/0/1 - 100000",
             "interface range Vlan1 - 4095",
@@ -10355,7 +10355,7 @@ mod tests {
     fn free_text_that_begins_with_an_interface_name_is_text() {
         let e = c9300();
         let s = configured(
-            &e,
+            e,
             &[
                 "snmp-server location Vlan10 closet",
                 "interface GigabitEthernet1/0/1",
@@ -10389,7 +10389,7 @@ mod tests {
     fn a_banner_prints_with_the_delimiter_a_running_configuration_prints() {
         let e = c9300();
         let s = configured(
-            &e,
+            e,
             &[
                 "banner motd #",
                 "Welcome",
@@ -10418,7 +10418,7 @@ mod tests {
     fn a_member_s_channel_group_makes_its_port_channel_and_a_missing_vlan_is_made() {
         let e = c9300();
         let mut s = configured(
-            &e,
+            e,
             &[
                 "vtp mode transparent",
                 "vlan 10",
@@ -10434,7 +10434,7 @@ mod tests {
             ["interface Port-channel5"]
         );
         let mut t = configured(
-            &e,
+            e,
             &[
                 "interface GigabitEthernet1/0/2",
                 "switchport mode trunk",
@@ -10475,7 +10475,7 @@ mod tests {
         assert!(run.contains(&"vlan 10,30,40 ".to_string()), "{run:?}");
         // a replayed configuration defines its own VLANs
         let (replayed, _) = crate::check::type_config(
-            &e,
+            e,
             crate::platform::parse_stack("C9300-48P").unwrap(),
             "vtp mode transparent\ninterface GigabitEthernet1/0/2\n switchport access vlan 50\n",
         );
@@ -10486,7 +10486,7 @@ mod tests {
     fn a_banner_s_words_are_taken_as_ios_takes_them() {
         let e = c9300();
         let s = configured(
-            &e,
+            e,
             &[
                 "ban login #",
                 "hi",
@@ -10515,7 +10515,7 @@ mod tests {
     fn a_script_types_a_banner_s_lines_as_they_are() {
         let e = c9300();
         let stack = crate::platform::parse_stack("C9300-48P").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         let (_, refused) = s.script(
             "enable\nconfigure terminal\nbanner motd ^C\n!!! AUTHORIZED ONLY !!!\n\nAre you allowed?\n^C\nhostname lab\n",
         );
@@ -10537,9 +10537,9 @@ mod tests {
     #[test]
     fn a_2960g_takes_six_port_channels_and_prints_one_port_s_configuration() {
         let r = crate::release::Release::parse("15.0(2)SE").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960", r).unwrap());
+        let e = Engine::shared("c2960", r);
         let stack = crate::platform::parse_stack("WS-C2960G-24TC-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         // refused past the digits that still name a port channel
         let (out, r) = s.type_line("show spanning-tree interface Po10");
@@ -10575,9 +10575,9 @@ mod tests {
             ("c2960", "15.0(2)SE", "WS-C2960G-24TC-L"),
         ] {
             let r = crate::release::Release::parse(release).unwrap();
-            let e = Engine::new(crate::grammars::grammar(book, r).unwrap());
+            let e = Engine::shared(book, r);
             let stack = crate::platform::parse_stack(model).unwrap();
-            let mut s = Session::new(&e, Device::new(stack));
+            let mut s = Session::new(e, Device::new(stack));
             s.type_line("enable");
             for (n, line) in ["wr", "write", "wr mem", "write memory"].iter().enumerate() {
                 s.type_line("configure terminal");
@@ -10618,7 +10618,7 @@ mod tests {
     #[test]
     fn a_caret_stands_under_the_refused_word_of_the_line_as_typed() {
         let e = c9300();
-        let mut s = configured(&e, &[]);
+        let mut s = configured(e, &[]);
         // `Switch(config)#do shw run`: under the `w`
         assert_eq!(caret_at(&s.type_line("do shw run").0), 20);
         // past the `b` of `bogus`, which `brief` begins
@@ -10644,7 +10644,7 @@ mod tests {
     #[test]
     fn do_hands_exec_the_line_as_typed_and_its_help() {
         let e = c9300();
-        let mut s = configured(&e, &["interface Vlan10", "exit"]);
+        let mut s = configured(e, &["interface Vlan10", "exit"]);
         // two spaces in the expression match nothing, as at EXEC
         assert_eq!(
             s.type_line("do show running-config | include interface  Vlan"),
@@ -10669,7 +10669,7 @@ mod tests {
     fn only_lines_that_configure_are_taken_as_configuration() {
         let e = c9300();
         let s = configured(
-            &e,
+            e,
             &[
                 "interface GigabitEthernet1/0/5",
                 "description x",
@@ -10704,10 +10704,10 @@ mod tests {
         // every dprL2cok capture at 9200 17.15 holds `redundancy` / ` mode sso`; the book's line
         // enters no submode, and its one example enters `(config-red)`
         let r = crate::release::Release::parse("17.15").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+        let e = Engine::shared("c9200", r);
         let stack = || crate::platform::parse_stack("C9200-48P").unwrap();
         for sub in ["mode sso", " mode sso"] {
-            let mut s = Session::new(&e, Device::new(stack()));
+            let mut s = Session::new(e, Device::new(stack()));
             for line in ["enable", "configure terminal", "redundancy", sub] {
                 let (out, r) = s.type_line(line);
                 assert_eq!(r, Result::Ok, "{line:?}: {out:?}");
@@ -10721,7 +10721,7 @@ mod tests {
     fn a_command_raised_above_the_user_level_is_neither_listed_nor_completed_there() {
         let e = c9300();
         let mut s = configured(
-            &e,
+            e,
             &[
                 "privilege exec level 14 show",
                 "privilege exec level 14 terminal",
@@ -10756,7 +10756,7 @@ mod tests {
         // physical rows follow that stack, the logical ones stay as held
         let e = c9300();
         let at = |spec: &str| {
-            let mut s = Session::new(&e, Device::new(crate::platform::parse_stack(spec).unwrap()));
+            let mut s = Session::new(e, Device::new(crate::platform::parse_stack(spec).unwrap()));
             s.type_line("enable");
             s.type_line("configure terminal");
             s
@@ -10843,7 +10843,7 @@ mod tests {
         let e = c9300();
         // the parent at level 1 by a line of its own: only `show version` stays raised
         let mut s = configured(
-            &e,
+            e,
             &[
                 "privilege exec level 14 show version",
                 "privilege exec level 1 show",
@@ -10876,7 +10876,7 @@ mod tests {
                 .map(|o| o.shown)
                 .collect()
         };
-        let plain = configured(&e, &[]);
+        let plain = configured(e, &[]);
         assert!(books(&plain, "show").contains(&"version".to_string()));
         for typed in ["show", "sh"] {
             let b = books(&s, typed);
@@ -10890,7 +10890,7 @@ mod tests {
     #[test]
     fn a_privilege_level_is_0_to_15_and_a_parent_set_before_takes_the_command_s() {
         let e = c9300();
-        let mut s = configured(&e, &[]);
+        let mut s = configured(e, &[]);
         // lab C9300-24T 17.6.4: `Switch(config)#` and the caret under the second `9`
         let (out, r) = s.type_line("privilege exec level 99 show version");
         assert_eq!(r, Result::Error, "{out:?}");
@@ -10903,7 +10903,7 @@ mod tests {
         );
         // a start raised before is taken to the command's level and printed after it
         let s = configured(
-            &e,
+            e,
             &[
                 "privilege exec level 5 show",
                 "privilege exec level 14 show version",
@@ -10917,7 +10917,7 @@ mod tests {
             ]
         );
         // three words: each start, longest first
-        let s = configured(&e, &["privilege exec level 14 show ip route"]);
+        let s = configured(e, &["privilege exec level 14 show ip route"]);
         assert_eq!(
             shown(&s, &["privilege"]),
             [
@@ -10954,11 +10954,11 @@ mod tests {
             .map(|c| format!("privilege exec level 15 {c}"))
             .collect();
         let backwards: Vec<&str> = lines.iter().rev().map(String::as_str).collect();
-        let s = configured(&e, &backwards);
+        let s = configured(e, &backwards);
         assert_eq!(shown(&s, &["privilege"]), lines);
         // a sibling no switch has ordered keeps its typed place after the listed ones
         let s = configured(
-            &e,
+            e,
             &[
                 "privilege exec level 14 show clock",
                 "privilege exec level 14 show version",
@@ -10979,7 +10979,7 @@ mod tests {
     #[test]
     fn a_number_past_its_range_is_refused_under_the_digit_that_passes_the_top() {
         let e = c9300();
-        let mut s = configured(&e, &[]);
+        let mut s = configured(e, &[]);
         // lab C9300-24T 17.6.4: the fifth digit of 70000 (max 61440)
         let (out, r) = s.type_line("spanning-tree vlan 1 priority 70000");
         assert_eq!(r, Result::Error, "{out:?}");
@@ -10992,7 +10992,7 @@ mod tests {
     #[test]
     fn a_vlan_past_4094_is_rejected_as_the_vlan_list_reader_rejects_it() {
         let e = c9300();
-        let mut s = configured(&e, &[]);
+        let mut s = configured(e, &[]);
         // lab C9300-24T 17.6.4: two lines, no caret, the prompt stays global configuration
         for (line, at) in [("vlan 5000", 5), ("vlan 4095", 5), ("vlan 10000", 6)] {
             assert_eq!(
@@ -11019,7 +11019,7 @@ mod tests {
     fn a_privilege_line_takes_a_command_of_several_words_and_raises_its_starts() {
         let e = c9300();
         // lab C9300-24T 17.6.4: the line is taken, and its parent printed after it at its level
-        let mut s = configured(&e, &["privilege exec level 14 show version"]);
+        let mut s = configured(e, &["privilege exec level 14 show version"]);
         assert_eq!(
             shown(&s, &["privilege"]),
             [
@@ -11060,10 +11060,10 @@ mod tests {
         assert_eq!(s.complete("sho"), None);
         assert_eq!(s.type_line("show version").1, Result::Error);
         // the one-word form the captures hold prints alone
-        let s = configured(&e, &["privilege exec level 15 show"]);
+        let s = configured(e, &["privilege exec level 15 show"]);
         assert_eq!(shown(&s, &["privilege"]), ["privilege exec level 15 show"]);
         // a configuration holding the command without its parent raises the parent with it
-        let mut s = configured(&e, &[]);
+        let mut s = configured(e, &[]);
         s.device.global.push(Entry {
             key: "privilege #exec show version".into(),
             text: "privilege exec level 14 show version".into(),
@@ -11077,7 +11077,7 @@ mod tests {
     fn a_default_turned_back_on_prints_nothing_and_an_interface_keeps_its_no_lines() {
         let e = c9300();
         let s = configured(
-            &e,
+            e,
             &[
                 "no spanning-tree vlan 5",
                 "spanning-tree vlan 5",
@@ -11120,7 +11120,7 @@ mod tests {
     fn a_port_turned_routed_or_back_keeps_only_its_layer_s_lines() {
         let e = c9300();
         let mut s = configured(
-            &e,
+            e,
             &[
                 "interface GigabitEthernet1/0/1",
                 "switchport access vlan 10",
@@ -11149,7 +11149,7 @@ mod tests {
     fn a_refused_indented_line_leaves_the_mode_as_it_was() {
         let e = c9300();
         let mut s = configured(
-            &e,
+            e,
             &[
                 "router bgp 65000",
                 " neighbor 10.0.0.1 remote-as 65001",
@@ -11179,7 +11179,7 @@ mod tests {
     fn terminal_takes_a_length_or_width_of_0_to_512_and_refuses_another_at_it() {
         let e = c9300();
         let stack = crate::platform::parse_stack("C9300-48P").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         // `Switch#terminal length 600`: under the value
         // a number past the range under the digit that takes it past 512 (lab C9300-24T 17.6.4:
@@ -11233,7 +11233,7 @@ mod tests {
         // as `<cr>`; classic IOS (C2960G): `<cr>` alone; help past the width wraps under its column
         let e = c9300();
         let stack = crate::platform::parse_stack("C9300-48P").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         let h = s.help("show vlan ");
         let n = h.len();
@@ -11257,9 +11257,9 @@ mod tests {
         s.width = 40;
         assert!(s.help("s").iter().all(|l| l.len() < 40));
         let r = crate::release::Release::parse("15.2(4)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-48FPD-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         assert_eq!(s.help("")[0], "Exec commands:");
         s.type_line("enable");
         let h = s.help("show vlan ");
@@ -11272,7 +11272,8 @@ mod tests {
     fn a_held_line_typed_in_a_section_stays_in_it() {
         // a line a capture held under the block, typed in its address family: inside the family,
         // before its closing line
-        let mut e = c9300();
+        let r = crate::release::Release::parse("17.15").unwrap();
+        let mut e = Engine::new(crate::grammars::grammar("c9300", r).unwrap());
         e.held
             .lines
             .insert(("router bgp 65000".into(), "frobnicate x".into()));
@@ -11595,15 +11596,18 @@ mod tests {
     const LICENSE: &str = "license boot level network-advantage addon dna-advantage";
 
     /// A C9300 at 17.6 whose books are set aside for what `crawl()` held, at network-advantage.
-    fn crawled() -> Engine {
-        let r = crate::release::Release::parse("17.6").unwrap();
-        let grammar = crate::grammars::grammar("c9300", r).unwrap();
-        let c = crate::corpus::Corpus {
-            held: vec![("c9300".into(), "17.6".into(), crawled_table())],
-            ..Default::default()
-        };
-        let held = crate::live::Held::from_corpus(&c, &grammar.platform, &grammar.release);
-        Engine::with_held(grammar, held)
+    fn crawled() -> &'static Engine {
+        static BUILT: std::sync::OnceLock<Engine> = std::sync::OnceLock::new();
+        BUILT.get_or_init(|| {
+            let r = crate::release::Release::parse("17.6").unwrap();
+            let grammar = crate::grammars::grammar("c9300", r).unwrap();
+            let c = crate::corpus::Corpus {
+                held: vec![("c9300".into(), "17.6".into(), crawled_table())],
+                ..Default::default()
+            };
+            let held = crate::live::Held::from_corpus(&c, &grammar.platform, &grammar.release);
+            Engine::with_held(grammar, held)
+        })
     }
 
     /// `crawl()`'s answers at network-advantage, as the corpus holds them.
@@ -11621,8 +11625,8 @@ mod tests {
     fn a_session_s_level_is_its_license_line_else_its_book_s_default() {
         let at = |book: &str, release: &str, lines: &[&str]| {
             let r = crate::release::Release::parse(release).unwrap();
-            let e = Engine::new(crate::grammars::grammar(book, r).unwrap());
-            let s = configured(&e, lines);
+            let e = Engine::shared(book, r);
+            let s = configured(e, lines);
             s.level()
         };
         assert_eq!(
@@ -11657,20 +11661,20 @@ mod tests {
     #[test]
     fn an_image_s_own_crawl_answers_at_its_level_alone() {
         let (e, b) = (crawled(), books_17_6());
-        let books = configured(&b, &[]).help("alias ");
+        let books = configured(b, &[]).help("alias ");
         // a fresh session states no level and runs network-advantage, as stated does
         for lines in [&[][..], &[LICENSE][..]] {
-            let held = configured(&e, lines).help("alias ");
+            let held = configured(e, lines).help("alias ");
             assert_eq!(held[0].split_whitespace().next(), Some("exec"), "{lines:?}");
             assert_ne!(held, books);
         }
         // another level: the books
         let essentials = "license boot level network-essentials addon dna-essentials";
-        assert_eq!(configured(&e, &[essentials]).help("alias "), books);
+        assert_eq!(configured(e, &[essentials]).help("alias "), books);
         let in_ospf = |lines: &[&str]| {
             let mut all = lines.to_vec();
             all.push("router ospf 1");
-            configured(&e, &all).help("")
+            configured(e, &all).help("")
         };
         assert_eq!(in_ospf(&[]), in_ospf(&[LICENSE]));
         assert_ne!(in_ospf(&[essentials]), in_ospf(&[]));
@@ -11679,36 +11683,39 @@ mod tests {
     /// A C9300 at 17.6 with no crawl, whose sweeps measured on Enter: `show widget` forms (the books
     /// read `widget` as a word and nothing after it) and a `show clock` refusal at
     /// network-advantage, an interface form at network-essentials.
-    fn measured() -> Engine {
-        let row = |level: &str, line: &str, taken: &str| {
-            (
-                level.to_string(),
-                line.to_string(),
-                taken.to_string(),
-                String::new(),
-            )
-        };
-        let essentials = "network-essentials";
-        let table = crate::corpus::HeldTable {
-            swept: vec![
-                row(ADVANTAGE, "show widget gadget", ""),
-                row(ADVANTAGE, "show widget gadgetry", ""),
-                row(ADVANTAGE, "show widget <number:1-10> detail", ""),
-                row(ADVANTAGE, "show widget knob extra", ""),
-                row(ADVANTAGE, "show widget knobs", ""),
-                row(ADVANTAGE, "show clock", "invalid 1 2"),
-                row(essentials, "show widget <interface:Vlan>", ""),
-            ],
-            ..Default::default()
-        };
-        let r = crate::release::Release::parse("17.6").unwrap();
-        let grammar = crate::grammars::grammar("c9300", r).unwrap();
-        let c = crate::corpus::Corpus {
-            held: vec![("c9300".into(), "17.6".into(), table)],
-            ..Default::default()
-        };
-        let held = crate::live::Held::from_corpus(&c, &grammar.platform, &grammar.release);
-        Engine::with_held(grammar, held)
+    fn measured() -> &'static Engine {
+        static BUILT: std::sync::OnceLock<Engine> = std::sync::OnceLock::new();
+        BUILT.get_or_init(|| {
+            let row = |level: &str, line: &str, taken: &str| {
+                (
+                    level.to_string(),
+                    line.to_string(),
+                    taken.to_string(),
+                    String::new(),
+                )
+            };
+            let essentials = "network-essentials";
+            let table = crate::corpus::HeldTable {
+                swept: vec![
+                    row(ADVANTAGE, "show widget gadget", ""),
+                    row(ADVANTAGE, "show widget gadgetry", ""),
+                    row(ADVANTAGE, "show widget <number:1-10> detail", ""),
+                    row(ADVANTAGE, "show widget knob extra", ""),
+                    row(ADVANTAGE, "show widget knobs", ""),
+                    row(ADVANTAGE, "show clock", "invalid 1 2"),
+                    row(essentials, "show widget <interface:Vlan>", ""),
+                ],
+                ..Default::default()
+            };
+            let r = crate::release::Release::parse("17.6").unwrap();
+            let grammar = crate::grammars::grammar("c9300", r).unwrap();
+            let c = crate::corpus::Corpus {
+                held: vec![("c9300".into(), "17.6".into(), table)],
+                ..Default::default()
+            };
+            let held = crate::live::Held::from_corpus(&c, &grammar.platform, &grammar.release);
+            Engine::with_held(grammar, held)
+        })
     }
 
     fn no_model(out: &[String]) -> bool {
@@ -11831,8 +11838,8 @@ mod tests {
     #[test]
     fn a_form_the_switch_answered_is_taken_at_its_level_alone() {
         let e = measured();
-        let mut adv = configured(&e, &["end"]);
-        let mut ess = configured(&e, &[ESSENTIALS, "end"]);
+        let mut adv = configured(e, &["end"]);
+        let mut ess = configured(e, &[ESSENTIALS, "end"]);
         for line in [
             "show widget gadget",
             "sh wid gadgetr",
@@ -11855,7 +11862,7 @@ mod tests {
     #[test]
     fn a_form_s_value_is_taken_in_its_range_alone() {
         let e = measured();
-        let mut s = configured(&e, &["end"]);
+        let mut s = configured(e, &["end"]);
         let (out, r) = s.type_line("show widget 11 detail");
         assert_eq!(r, Result::Error);
         // past the digits the range's top allows, as for a book's range (`past_the_top`)
@@ -11879,8 +11886,8 @@ mod tests {
     #[test]
     fn help_and_tab_offer_a_level_s_forms_where_no_answer_is_held() {
         let e = measured();
-        let adv = configured(&e, &["end"]);
-        let ess = configured(&e, &[ESSENTIALS, "end"]);
+        let adv = configured(e, &["end"]);
+        let ess = configured(e, &[ESSENTIALS, "end"]);
         // a whole keyword among the words begun rings the bell
         assert_eq!(adv.complete("show widget gad"), None);
         assert_eq!(
@@ -11900,8 +11907,8 @@ mod tests {
     #[test]
     fn a_refusal_the_switch_gave_stands_over_the_books_with_its_caret() {
         let e = measured();
-        let mut adv = configured(&e, &["end"]);
-        let mut ess = configured(&e, &[ESSENTIALS, "end"]);
+        let mut adv = configured(e, &["end"]);
+        let mut ess = configured(e, &[ESSENTIALS, "end"]);
         // the switch's caret two characters into `clock`, for the line and its abbreviations
         for (line, at) in [("show clock", 7 + 5 + 2), ("sh clock", 7 + 3 + 2)] {
             let (out, r) = adv.type_line(line);
@@ -11919,7 +11926,7 @@ mod tests {
     #[test]
     fn a_whole_keyword_is_never_the_start_of_a_longer_form() {
         let e = measured();
-        let mut s = configured(&e, &["end"]);
+        let mut s = configured(e, &["end"]);
         // `knob` is a keyword of `show widget knob extra`, so it is not read as `knobs`
         let (out, _) = s.type_line("show widget knob");
         assert!(!no_model(&out), "{out:?}");
@@ -12043,7 +12050,7 @@ mod tests {
     #[test]
     fn help_and_tab_after_no_offer_no_form() {
         let e = measured();
-        let s = configured(&e, &["end"]);
+        let s = configured(e, &["end"]);
         assert!(s.help("show widget ").iter().any(|l| l.contains("gadget")));
         let after_no = s.help("no show widget ");
         assert!(
@@ -12052,7 +12059,7 @@ mod tests {
         );
         assert_eq!(s.complete("no show widget gadgetr"), None);
         // and Enter reads none there
-        let mut s = configured(&e, &["end"]);
+        let mut s = configured(e, &["end"]);
         let (out, _) = s.type_line("no show widget gadget");
         assert!(!no_model(&out), "{out:?}");
     }
@@ -12120,7 +12127,7 @@ mod tests {
         // `router ospf 1` typed after an interface block
         let e = books_17_6();
         let s = configured(
-            &e,
+            e,
             &[
                 "interface Loopback0",
                 "router ospf 1",
@@ -12159,7 +12166,7 @@ mod tests {
             "username lab8k",
             "key-string",
         ]);
-        let mut s = configured(&e, &lines);
+        let mut s = configured(e, &lines);
         assert_eq!(s.type_line("exit"), (vec![], Result::Ok));
         for line in ["exit", "username lab8x", "key-string", "end"] {
             s.type_line(line);
@@ -12187,7 +12194,7 @@ mod tests {
         // the lab C9300 (17.6.4): the address says what it means when set, and the running
         // configuration prints the note above it and above no other address
         let e = books_17_6();
-        let mut s = configured(&e, &["call-home"]);
+        let mut s = configured(e, &["call-home"]);
         let (out, r) = s.type_line("contact-email-addr sch-smart-licensing@cisco.com");
         assert_eq!(r, Result::Ok);
         assert_eq!(
@@ -12217,7 +12224,7 @@ mod tests {
         // each block used to close with one
         let e = books_17_6();
         let s = configured(
-            &e,
+            e,
             &[
                 "class-map match-any lab-a",
                 "description one",
@@ -12234,21 +12241,24 @@ mod tests {
     }
 
     /// A C9300 at 17.6 on its books and the captures' held lines, without the crawls' answers.
-    fn books_17_6() -> Engine {
-        let r = crate::release::Release::parse("17.6").unwrap();
-        let grammar = crate::grammars::grammar("c9300", r).unwrap();
-        let mut c = crate::corpus::get().clone();
-        for (_, _, h) in &mut c.held {
-            h.crawl.clear();
-        }
-        let held = crate::live::Held::from_corpus(&c, &grammar.platform, &grammar.release);
-        Engine::with_held(grammar, held)
+    fn books_17_6() -> &'static Engine {
+        static BUILT: std::sync::OnceLock<Engine> = std::sync::OnceLock::new();
+        BUILT.get_or_init(|| {
+            let r = crate::release::Release::parse("17.6").unwrap();
+            let grammar = crate::grammars::grammar("c9300", r).unwrap();
+            let mut c = crate::corpus::get().clone();
+            for (_, _, h) in &mut c.held {
+                h.crawl.clear();
+            }
+            let held = crate::live::Held::from_corpus(&c, &grammar.platform, &grammar.release);
+            Engine::with_held(grammar, held)
+        })
     }
 
     #[test]
     fn a_crawl_answers_each_context_under_a_shared_prompt_with_its_own() {
         let e = crawled();
-        let ask = |lines: &[&str]| configured(&e, lines).help("");
+        let ask = |lines: &[&str]| configured(e, lines).help("");
         let cases: [(&[&str], &str); 8] = [
             (&["router ospf 1"], "area"),
             (&["router ospf 100"], "area"),
@@ -12274,10 +12284,10 @@ mod tests {
             ["  ipv6  IPv6 interface subcommands"]
         );
         // a context the crawl never entered takes none of another's answer: the books answer
-        let books = configured(&books_17_6(), &["interface Port-channel1"]).help("");
+        let books = configured(books_17_6(), &["interface Port-channel1"]).help("");
         assert_eq!(ask(&["interface Port-channel1"]), books);
         assert!(books.len() > 1, "{books:?}");
-        let books = configured(&books_17_6(), &["router rip"]).help("");
+        let books = configured(books_17_6(), &["router rip"]).help("");
         assert_eq!(ask(&["router rip"]), books);
     }
 
@@ -12285,7 +12295,7 @@ mod tests {
     fn the_shell_and_the_corpus_give_a_prompt_the_same_context() {
         let e = books_17_6();
         let stack = crate::platform::parse_stack("C9300-48P").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         let script = [
             "enable",
             "configure terminal",
@@ -12339,7 +12349,7 @@ mod tests {
     #[test]
     fn a_held_crawl_answer_replays_with_its_duplicate_rows_and_spacing() {
         let e = crawled();
-        let s = configured(&e, &[]);
+        let s = configured(e, &[]);
         assert_eq!(
             s.help(""),
             [
@@ -12360,39 +12370,39 @@ mod tests {
     fn a_crawl_answer_asked_where_the_session_is_not_asked_there() {
         let e = crawled();
         // global configuration's own answer is no answer inside a submode the crawl asked in
-        let in_ospf = configured(&e, &["router ospf 1"]);
+        let in_ospf = configured(e, &["router ospf 1"]);
         assert!(
             !in_ospf
                 .help("")
                 .contains(&"Configure commands:".to_string())
         );
         // a context the session cannot name holds no crawl answer
-        let mut unknown = configured(&e, &["router ospf 1"]);
+        let mut unknown = configured(e, &["router ospf 1"]);
         unknown.frames.last_mut().unwrap().entered.clear();
-        let books = configured(&books_17_6(), &["router ospf 1"]).help("");
+        let books = configured(books_17_6(), &["router ospf 1"]).help("");
         assert_eq!(unknown.help(""), books);
     }
 
     #[test]
     fn a_crawl_answer_that_depends_on_aaa_holds_only_without_it() {
         let e = crawled();
-        let mut s = configured(&e, &[]);
+        let mut s = configured(e, &[]);
         let crawled_answer = vec![
             "  new-model  Enable NEW access control commands and functions.(Disables OLD commands.)"
                 .to_string(),
         ];
         assert_eq!(s.help("aaa "), crawled_answer);
         assert_eq!(s.type_line("aaa new-model").1, Result::Ok);
-        let books = configured(&books_17_6(), &["aaa new-model"]).help("aaa ");
+        let books = configured(books_17_6(), &["aaa new-model"]).help("aaa ");
         assert_ne!(s.help("aaa "), crawled_answer);
         assert_eq!(s.help("aaa "), books);
         assert!(books.len() > 1, "{books:?}");
         // `no aaa ?` and `default aaa ?` offer `new-model` alone only while AAA is off, too
         for typed in ["no aaa ", "default aaa "] {
-            let books = configured(&books_17_6(), &["aaa new-model"]).help(typed);
+            let books = configured(books_17_6(), &["aaa new-model"]).help(typed);
             assert_eq!(s.help(typed), books, "{typed}");
             assert_ne!(books, crawled_answer, "{typed}");
-            assert_eq!(configured(&e, &[]).help(typed), crawled_answer, "{typed}");
+            assert_eq!(configured(e, &[]).help(typed), crawled_answer, "{typed}");
         }
         // the state follows the configuration
         assert_eq!(s.type_line("no aaa new-model").1, Result::Ok);
@@ -12405,7 +12415,7 @@ mod tests {
     #[test]
     fn a_keyword_set_after_several_picks_offers_what_every_pick_left_in_the_set_s_order() {
         let e = crawled();
-        let s = configured(&e, &[]);
+        let s = configured(e, &[]);
         let want = [
             "  new-master      Enable STACKWISE new master trap",
             "  new-member      Enable STACKWISE stack new member trap",
@@ -12428,7 +12438,7 @@ mod tests {
     #[test]
     fn an_abbreviated_keyword_takes_the_held_answer_for_it_in_the_session_s_context() {
         let e = crawled();
-        let in_ospf = configured(&e, &["router ospf 1"]);
+        let in_ospf = configured(e, &["router ospf 1"]);
         for typed in ["ar ", "AR  ", "area "] {
             assert_eq!(
                 in_ospf.help(typed),
@@ -12437,10 +12447,10 @@ mod tests {
             );
         }
         // BGP's `?` offers no keyword `ar` begins and its `area ?` is not held: the books answer
-        let books = configured(&books_17_6(), &["router bgp 65000"]).help("ar ");
-        assert_eq!(configured(&e, &["router bgp 65000"]).help("ar "), books);
+        let books = configured(books_17_6(), &["router bgp 65000"]).help("ar ");
+        assert_eq!(configured(e, &["router bgp 65000"]).help("ar "), books);
         // the start of two keywords is refused, quoting the line typed
-        let s = configured(&e, &[]);
+        let s = configured(e, &[]);
         assert_eq!(
             s.help("alias  fil "),
             ["% Ambiguous command:  \"alias  fil \""]
@@ -12450,7 +12460,7 @@ mod tests {
     #[test]
     fn a_held_answer_after_several_picks_wins_over_the_derived_one() {
         let e = crawled();
-        let s = configured(&e, &[]);
+        let s = configured(e, &[]);
         assert_eq!(
             s.help(&format!("{STACKWISE}new-master port-change ")),
             [
@@ -12463,7 +12473,7 @@ mod tests {
     #[test]
     fn a_value_a_subcommand_or_an_unheld_pick_leaves_several_picks_to_the_books() {
         let (e, b) = (crawled(), books_17_6());
-        let (s, books) = (configured(&e, &[]), configured(&b, &[]));
+        let (s, books) = (configured(e, &[]), configured(b, &[]));
         for picks in [
             // a value typed where the set offers none ends the picks
             "new-master 5 ",
@@ -12481,7 +12491,7 @@ mod tests {
     #[test]
     fn do_exec_runs_the_rest_of_the_line_at_the_privileged_prompt() {
         let e = c9300();
-        let mut s = configured(&e, &["interface Vlan10", "exit"]);
+        let mut s = configured(e, &["interface Vlan10", "exit"]);
         let by_do = s.type_line("do show running-config | include interface Vlan10");
         assert_eq!(by_do.0, ["interface Vlan10"]);
         assert_eq!(
@@ -12511,7 +12521,7 @@ mod tests {
         assert_eq!(caret_at(&s.type_line("do shw run").0), 20);
         // `?` and Tab read it as EXEC does
         let exec = {
-            let mut p = configured(&e, &[]);
+            let mut p = configured(e, &[]);
             p.type_line("end");
             p.help("show vlan ")
         };
@@ -12527,7 +12537,7 @@ mod tests {
     #[test]
     fn a_crawl_s_do_exec_answer_is_privileged_exec_help() {
         let e = crawled();
-        let mut s = configured(&e, &[]);
+        let mut s = configured(e, &[]);
         let held = vec![
             "  vlan  VTP VLAN status".to_string(),
             "  zzz   held only by the crawl".to_string(),
@@ -12546,8 +12556,8 @@ mod tests {
     fn tab_completes_from_the_answer_that_question_mark_gives() {
         let e = crawled();
         let books = books_17_6();
-        let mut s = configured(&e, &[]);
-        let plain = configured(&books, &[]);
+        let mut s = configured(e, &[]);
+        let plain = configured(books, &[]);
         // `zzz` is held by the crawl alone: `?` lists it, so Tab takes its unique start
         assert_eq!(plain.complete("do-exec show z"), None);
         for (typed, done) in [
@@ -12581,10 +12591,10 @@ mod tests {
     #[test]
     fn tab_completes_nothing_after_a_held_refusal() {
         let e = crawled();
-        let s = configured(&e, &[]);
+        let s = configured(e, &[]);
         let typed = "event manager applet 10 class test ";
         let b = books_17_6();
-        let books = configured(&b, &[]);
+        let books = configured(b, &[]);
         let first = crate::live::keywords(&books.help(typed))
             .into_iter()
             .next()
@@ -12602,7 +12612,7 @@ mod tests {
     fn tab_completes_from_the_books_where_no_answer_is_held_for_the_line_before() {
         let e = crawled();
         let b = books_17_6();
-        let (s, books) = (configured(&e, &[]), configured(&b, &[]));
+        let (s, books) = (configured(e, &[]), configured(b, &[]));
         for typed in ["interface twe", "interface twe1/0/1"] {
             let head = &typed[..=typed.rfind(' ').unwrap()];
             assert_eq!(s.held_answer("config", Some(""), head), None, "{typed}");
@@ -12612,7 +12622,7 @@ mod tests {
         assert!(books.complete("interface twe").is_some());
         assert_eq!(books.complete("interface twe1/0/1"), None);
         // the first word, where no answer is held for the empty line
-        let (mut s, mut books) = (configured(&e, &[]), configured(&b, &[]));
+        let (mut s, mut books) = (configured(e, &[]), configured(b, &[]));
         s.type_line("end");
         books.type_line("end");
         assert_eq!(s.held_answer("privileged", Some(""), ""), None);
@@ -12626,9 +12636,9 @@ mod tests {
     #[test]
     fn a_refusal_the_crawl_held_answers_where_the_books_offer() {
         let e = crawled();
-        let s = configured(&e, &[]);
+        let s = configured(e, &[]);
         let typed = "event manager applet 10 class test ";
-        let books = configured(&books_17_6(), &[]).help(typed);
+        let books = configured(books_17_6(), &[]).help(typed);
         assert!(!crate::live::is_refusal(&books), "{books:?}");
         assert_eq!(s.help(typed), ["% Unrecognized command"]);
         // spaced and cased otherwise, the same line
@@ -12637,15 +12647,15 @@ mod tests {
             ["% Unrecognized command"]
         );
         // the same line in a submode the crawl did not ask it in is the books'
-        let in_ospf = configured(&e, &["router ospf 1"]);
-        let books = configured(&books_17_6(), &["router ospf 1"]).help(typed);
+        let in_ospf = configured(e, &["router ospf 1"]);
+        let books = configured(books_17_6(), &["router ospf 1"]).help(typed);
         assert_eq!(in_ospf.help(typed), books);
     }
 
     #[test]
     fn a_held_ambiguous_refusal_quotes_the_line_the_user_typed() {
         let e = crawled();
-        let mut s = configured(&e, &[]);
+        let mut s = configured(e, &[]);
         assert_eq!(
             s.help("alias filter "),
             ["% Ambiguous command:  \"alias filter \""]
@@ -12732,7 +12742,7 @@ mod tests {
             "event  manager   applet 10 class    test trx",
         ] {
             let mut held = configured(&crawl, &[]);
-            let mut plain = configured(&books, &[]);
+            let mut plain = configured(books, &[]);
             let (out, r) = held.type_line(line);
             assert_eq!(r, Result::Error, "{line}: {out:?}");
             assert_eq!(out, plain.type_line(line).0, "{line}");
@@ -12797,7 +12807,7 @@ mod tests {
             ),
         ]);
         let books = books_17_6();
-        let mut plain = configured(&books, &["end"]);
+        let mut plain = configured(books, &["end"]);
         let mut s = configured(&e, &["end"]);
         assert_eq!(s.mode(), "privileged");
         // the books take `show clock`, which the crawl's `show ?` leaves out
@@ -12837,7 +12847,7 @@ mod tests {
         ]);
         let books = books_17_6();
         let line = "show vlan id 1";
-        assert_eq!(configured(&books, &["end"]).type_line(line).1, Result::Ok);
+        assert_eq!(configured(books, &["end"]).type_line(line).1, Result::Ok);
         let mut s = configured(&e, &["end"]);
         let (out, r) = s.type_line(line);
         assert_eq!(r, Result::Error, "{out:?}");
@@ -13290,7 +13300,7 @@ mod tests {
             "span vlan 7 cost 30",
         ] {
             assert_eq!(
-                configured(&books, &[]).type_line(line).1,
+                configured(books, &[]).type_line(line).1,
                 Result::Ok,
                 "{line}"
             );
@@ -13305,14 +13315,14 @@ mod tests {
         );
         // only the word after the value: the answers further on can depend on it
         let deeper = "spanning-tree vlan 2-4 root secondary";
-        assert_eq!(configured(&books, &[]).type_line(deeper).1, Result::Ok);
+        assert_eq!(configured(books, &[]).type_line(deeper).1, Result::Ok);
         assert_eq!(s.type_line(deeper).1, Result::Ok);
         let (out, r) = s.type_line("spanning-tree vlan 10 root secondary");
         assert_eq!(r, Result::Error, "{out:?}");
         // nor a number after it, whose bounds can follow the value (the crawl's `16 16 static`
         // offers 17 and up)
         let label = "mpls label range 100 1000 static 16 99";
-        assert_eq!(configured(&books, &[]).type_line(label).1, Result::Ok);
+        assert_eq!(configured(books, &[]).type_line(label).1, Result::Ok);
         assert_eq!(s.type_line(label).1, Result::Ok);
         // a number of a `<lo-hi>` row stands for another of the row
         let e = held_engine(&[
@@ -13332,7 +13342,7 @@ mod tests {
             ),
         ]);
         let line = "l2protocol-tunnel drop-threshold 100 cdp";
-        let mut plain = configured(&books, &["interface GigabitEthernet1/0/1"]);
+        let mut plain = configured(books, &["interface GigabitEthernet1/0/1"]);
         assert_eq!(plain.type_line(line).1, Result::Ok);
         let mut s = configured(&e, &["interface GigabitEthernet1/0/1"]);
         let (out, r) = s.type_line(line);
@@ -13439,7 +13449,7 @@ mod tests {
         assert_eq!(s.mode(), "config-cmap");
         // an image with no crawl reads it as the books do
         let books = books_17_6();
-        let mut plain = configured(&books, &[]);
+        let mut plain = configured(books, &[]);
         assert_eq!(plain.type_line("class C1").1, Result::Ok);
         assert_eq!(plain.mode(), "config-cmap");
     }
@@ -13599,7 +13609,7 @@ mod tests {
             s
         };
         let mut s = at_essentials(&essentials);
-        let mut plain = at_essentials(&books);
+        let mut plain = at_essentials(books);
         for line in ["ptp mode e2etransparent", "ptp transport ipv4 udp"] {
             assert_eq!(s.type_line(line), plain.type_line(line), "{line}");
         }
@@ -13656,7 +13666,7 @@ mod tests {
     fn an_mld_ssm_map_entry_is_global_and_wants_ssm_mapping_enabled() {
         let books = books_17_6();
         let line = "ipv6 mld ssm-map static SSM1 2001:DB8:1::1";
-        let mut s = configured(&books, &["interface Vlan30"]);
+        let mut s = configured(books, &["interface Vlan30"]);
         let (out, r) = s.type_line(line);
         assert_eq!(
             (out, r),
@@ -13670,7 +13680,7 @@ mod tests {
     #[test]
     fn a_civic_location_enters_its_mode_with_the_room_it_has() {
         let books = books_17_6();
-        let mut s = configured(&books, &[]);
+        let mut s = configured(books, &[]);
         let (out, r) = s.type_line("location civic-location identifier 1");
         let room = "% 250 bytes available to configure civic address attributes";
         assert_eq!((out, r), (vec![room.to_string()], Result::Ok));
@@ -13690,7 +13700,7 @@ mod tests {
     #[test]
     fn a_port_s_start_on_a_member_the_stack_lacks_is_incomplete() {
         let books = books_17_6();
-        let mut s = configured(&books, &[]);
+        let mut s = configured(books, &[]);
         for line in [
             "interface TenGigabitEthernet 4/1",
             "interface GigabitEthernet 6/1",
@@ -13713,7 +13723,7 @@ mod tests {
                 "{line}: {out:?}"
             );
         }
-        let mut s = configured(&books, &["interface Vlan1"]);
+        let mut s = configured(books, &["interface Vlan1"]);
         let (out, _) = s.type_line("ip unnumbered gigabitethernet 3/1");
         assert_eq!(out, ["% Incomplete command.", ""]);
     }
@@ -13797,7 +13807,7 @@ mod tests {
             "ip vrf forwarding TESTV",
             "end",
         ];
-        let (shell, corpus) = contexts_both_ways(&books_17_6(), &script);
+        let (shell, corpus) = contexts_both_ways(books_17_6(), &script);
         let want = [
             "",
             "vrf definition «word»",
@@ -13826,7 +13836,7 @@ mod tests {
     #[test]
     fn do_exec_abbreviated_runs_answers_and_completes_as_do_exec() {
         let e = c9300();
-        let mut s = configured(&e, &["interface Vlan10", "exit"]);
+        let mut s = configured(e, &["interface Vlan10", "exit"]);
         let whole = s.type_line("do-exec show running-config | include interface Vlan10");
         assert_eq!(whole.0, ["interface Vlan10"]);
         for typed in ["do-", "do-e", "DO-EX", "do-exe"] {
@@ -13898,11 +13908,8 @@ mod tests {
                 _ => ("c9300", "C9300-48P"),
             };
             let r = crate::release::Release::parse(&f.release).unwrap();
-            let e = Engine::new(crate::grammars::grammar(book, r).unwrap());
-            let mut s = Session::new(
-                &e,
-                Device::new(crate::platform::parse_stack(stack).unwrap()),
-            );
+            let e = Engine::shared(book, r);
+            let mut s = Session::new(e, Device::new(crate::platform::parse_stack(stack).unwrap()));
             s.type_line("enable");
             let mut tally: BTreeMap<&str, (usize, Vec<String>)> = BTreeMap::new();
             let mut seen = BTreeSet::new();
@@ -14208,7 +14215,7 @@ mod tests {
                 continue;
             }
             let r = crate::release::Release::parse(&f.release).unwrap();
-            let e = Engine::new(crate::grammars::grammar(&f.book, r).unwrap());
+            let e = Engine::shared(&f.book, r);
             let stack = match f.book.as_str() {
                 "c2960" => "WS-C2960G-8TC-L",
                 _ => "C9300-24T",
@@ -14223,10 +14230,8 @@ mod tests {
                 let mut tally: BTreeMap<&str, usize> = BTreeMap::new();
                 let mut refused = vec![];
                 for w in &words {
-                    let mut s = Session::new(
-                        &e,
-                        Device::new(crate::platform::parse_stack(stack).unwrap()),
-                    );
+                    let mut s =
+                        Session::new(e, Device::new(crate::platform::parse_stack(stack).unwrap()));
                     s.type_line("enable");
                     if mode == "config" {
                         s.type_line("configure terminal");
@@ -14262,9 +14267,9 @@ mod tests {
         let script = "enable\nsh ipv6 pim gi\nshow ip pim gir\nshow ipv6 pim gir?\nconfigure terminal\ndo show platform software tdl-database content bp config nodes 0 | include x\nshow ipv6 pim gir\nend\n";
         let at = |book: &str, model: &str, release: &str| {
             let r = crate::release::Release::parse(release).unwrap();
-            let e = Engine::new(crate::grammars::grammar(book, r).unwrap());
+            let e = Engine::shared(book, r);
             let stack = crate::platform::parse_stack(model).unwrap();
-            let mut s = Session::new(&e, Device::new(stack));
+            let mut s = Session::new(e, Device::new(stack));
             let (transcript, refused) = s.script(script);
             (transcript, refused, s.warned)
         };
@@ -14300,9 +14305,9 @@ mod tests {
         // included
         let plain = {
             let r = crate::release::Release::parse("17.6").unwrap();
-            let e = Engine::new(crate::grammars::grammar("c9300", r).unwrap());
+            let e = Engine::shared("c9300", r);
             let stack = crate::platform::parse_stack("C9300-24T").unwrap();
-            let mut s = Session::new(&e, Device::new(stack));
+            let mut s = Session::new(e, Device::new(stack));
             let (mut out, mut n) = (vec![], 0);
             for l in script.lines() {
                 out.push(format!("{}{l}", s.prompt()));
@@ -14338,9 +14343,9 @@ mod tests {
         let script = "show interfaces Tunnel0 transceiver max-power\nsh int gi0/0 trans max-power violation\nshow interfaces GigabitEthernet1/0/1 transceiver max-power\nshow interfaces GigabitEthernet1/0/1 transceiver max-power violation\nshow ipv6 pim gir\n";
         let at = |book: &str, model: &str, release: &str| {
             let r = crate::release::Release::parse(release).unwrap();
-            let e = Engine::new(crate::grammars::grammar(book, r).unwrap());
+            let e = Engine::shared(book, r);
             let stack = crate::platform::parse_stack(model).unwrap();
-            let mut s = Session::new(&e, Device::new(stack));
+            let mut s = Session::new(e, Device::new(stack));
             s.type_line("enable");
             let (transcript, _) = s.script(script);
             (transcript, s.warned)
@@ -14385,9 +14390,9 @@ mod tests {
     }
 
     /// A C9300 at 17.6 on its books and every answer the corpus holds.
-    fn c9300_17_6() -> Engine {
+    fn c9300_17_6() -> &'static Engine {
         let r = crate::release::Release::parse("17.6").unwrap();
-        Engine::new(crate::grammars::grammar("c9300", r).unwrap())
+        Engine::shared("c9300", r)
     }
 
     /// A C9300-24T with a 4x1G uplink module in global configuration, each line typed whatever
@@ -14404,10 +14409,10 @@ mod tests {
     #[test]
     fn a_9200_cts_environment_data_line_is_warned_of_at_network_essentials_alone() {
         let r = crate::release::Release::parse("17.15").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+        let e = Engine::shared("c9200", r);
         let at = |level: &str| {
             let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-            let mut s = Session::new(&e, Device::new(stack));
+            let mut s = Session::new(e, Device::new(stack));
             s.boot_level = Some(level.into());
             s.type_line("enable");
             let (t, _) = s.script("configure terminal\ncts environment-data enable\nend\n");
@@ -14436,13 +14441,13 @@ mod tests {
             ),
         ];
         for (opened, line) in cases {
-            let mut s = typed_24t(&e, opened);
+            let mut s = typed_24t(e, opened);
             let (out, r) = s.type_line(line);
             assert_eq!(r, Result::Error, "{line}: {out:?}");
             assert_eq!(s.mode(), "config", "{line}: {out:?}");
         }
         // an address family closes back to the mode whose `address-family` opened it
-        let mut s = typed_24t(&e, &["vrf definition V", "address-family ipv4"]);
+        let mut s = typed_24t(e, &["vrf definition V", "address-family ipv4"]);
         assert_eq!(s.mode(), "config-vrf-af");
         assert_eq!(s.type_line("address family ipv4").1, Result::Error);
         assert_eq!(s.mode(), "config-vrf");
@@ -14452,7 +14457,7 @@ mod tests {
             (&["vlan 10"], "vlan 4094 guest-interface 0", "config-vlan"),
         ];
         for (opened, line, mode) in cases {
-            let mut s = typed_24t(&e, opened);
+            let mut s = typed_24t(e, opened);
             let (out, r) = s.type_line(line);
             assert_eq!(r, Result::Error, "{line}: {out:?}");
             assert_eq!(s.mode(), mode, "{line}: {out:?}");
@@ -14462,7 +14467,7 @@ mod tests {
     #[test]
     fn a_port_named_by_the_start_of_its_number_is_incomplete_and_nve_is_1_to_32() {
         let e = c9300_17_6();
-        let mut s = typed_24t(&e, &[]);
+        let mut s = typed_24t(e, &[]);
         let (out, r) = s.type_line("interface gigabitethernet1/1");
         assert_eq!(
             (out[0].as_str(), r),
@@ -14479,7 +14484,7 @@ mod tests {
     fn a_named_eigrp_family_keeps_its_as_and_refuses_one_another_instance_runs() {
         let e = c9300_17_6();
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "router eigrp EIGA",
                 "address-family ipv4 autonomous-system 10",
@@ -14515,7 +14520,7 @@ mod tests {
         // the lab C9200L-48T-4G (17.6.4): a down SVI's subnet was not in it, a Null0 route's was
         let e = c9300_17_6();
         let s = typed_24t(
-            &e,
+            e,
             &[
                 "interface Vlan10",
                 "ip address 10.1.1.2 255.255.255.0",
@@ -14539,9 +14544,9 @@ mod tests {
     fn a_named_eigrp_family_refuses_the_as_a_classic_process_runs() {
         // the lab C9200L-48T-4G (17.15.6) on a base holding `router eigrp 1`
         let r = crate::release::Release::parse("17.15").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+        let e = Engine::shared("c9200", r);
         let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.frames.push(Frame::top("config"));
         for line in ["router eigrp 1", "exit", "router eigrp virtual-name"] {
             assert_eq!(s.type_line(line).1, Result::Ok, "{line}");
@@ -14589,7 +14594,7 @@ mod tests {
     #[test]
     fn a_second_bgp_process_an_unknown_class_and_a_second_controller_are_refused_by_message() {
         let e = c9300_17_6();
-        let mut s = typed_24t(&e, &["router bgp 65000", "exit"]);
+        let mut s = typed_24t(e, &["router bgp 65000", "exit"]);
         let (out, r) = s.type_line("router bgp 65001");
         assert_eq!(
             (out, r),
@@ -14600,7 +14605,7 @@ mod tests {
         );
         assert_eq!(s.mode(), "config");
         assert_eq!(s.type_line("router bgp 65000").1, Result::Ok);
-        let mut s = typed_24t(&e, &["class-map C2", "exit", "policy-map P"]);
+        let mut s = typed_24t(e, &["class-map C2", "exit", "policy-map P"]);
         let (out, r) = s.type_line("class C1");
         assert_eq!(
             (out, r),
@@ -14613,7 +14618,7 @@ mod tests {
         for taken in ["class C2", "exit", "class class-default"] {
             assert_eq!(s.type_line(taken).1, Result::Ok, "{taken}");
         }
-        let mut s = typed_24t(&e, &["service-export mdns-sd controller ONE", "exit"]);
+        let mut s = typed_24t(e, &["service-export mdns-sd controller ONE", "exit"]);
         let (out, r) = s.type_line("service-export mdns-sd controller TWO");
         assert_eq!(out[0], "Only one Controller is allowed");
         assert_eq!((r, s.mode()), (Result::Error, "config"));
@@ -14627,7 +14632,7 @@ mod tests {
     fn a_line_the_books_take_is_refused_where_the_switch_s_answers_offer_no_such_word() {
         let e = c9300_17_6();
         // the crawled ports were switchports: a routed port's lines are left to the books
-        let mut s = typed_24t(&e, &["interface GigabitEthernet1/0/2"]);
+        let mut s = typed_24t(e, &["interface GigabitEthernet1/0/2"]);
         let (out, r) = s.type_line("ip address 10.0.0.1 255.255.255.0");
         assert_eq!(r, Result::Error, "{out:?}");
         assert_eq!(s.type_line("no switchport").1, Result::Ok);
@@ -14636,18 +14641,18 @@ mod tests {
             Result::Ok
         );
         // a policy map's own mode offers no `set`; its class does
-        let mut s = typed_24t(&e, &["policy-map P"]);
+        let mut s = typed_24t(e, &["policy-map P"]);
         assert_eq!(s.type_line("set dscp 10").1, Result::Error);
         assert_eq!(s.type_line("class class-default").1, Result::Ok);
         assert_eq!(s.type_line("set dscp 10").1, Result::Ok);
         // a type the answer does not list, though rows in capitals (`BDI`) stand beside it
-        let mut s = typed_24t(&e, &[]);
+        let mut s = typed_24t(e, &[]);
         assert_eq!(s.type_line("interface ethernet 0").1, Result::Error);
         assert_eq!(s.type_line("interface vlan 10").1, Result::Ok);
         // a number in a rate or a list fits the row's range
-        let mut s = typed_24t(&e, &["policy-map P", "class class-default"]);
+        let mut s = typed_24t(e, &["policy-map P", "class class-default"]);
         assert_eq!(s.type_line("police 1m").1, Result::Ok);
-        let mut s = typed_24t(&e, &["interface GigabitEthernet1/0/2"]);
+        let mut s = typed_24t(e, &["interface GigabitEthernet1/0/2"]);
         assert_eq!(
             s.type_line("switchport trunk allowed vlan 31-35,41").1,
             Result::Ok
@@ -14672,18 +14677,18 @@ mod tests {
             ),
         ];
         for (opened, line, state) in cases {
-            let mut s = typed_24t(&e, opened);
+            let mut s = typed_24t(e, opened);
             assert_eq!(s.type_line(line).1, Result::Error, "{line}");
             let mut lines = vec![state];
             lines.extend(opened);
-            let mut s = typed_24t(&e, &lines);
+            let mut s = typed_24t(e, &lines);
             let (out, r) = s.type_line(line);
             assert_eq!(r, Result::Ok, "{line} under {state}: {out:?}");
         }
         // an answer that lists the monitors configured, none when it was crawled: this session's,
         // a monitor on a port once it holds a record
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "flow monitor MON1",
                 "exit",
@@ -14693,7 +14698,7 @@ mod tests {
         assert_eq!(s.type_line("ip flow monitor MON1 input").1, Result::Error);
         assert_eq!(s.type_line("ip flow monitor MON2 input").1, Result::Error);
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "flow record REC1",
                 "match ipv4 source address",
@@ -14720,7 +14725,7 @@ mod tests {
         }
         // a sub-interface's encapsulation, which the crawled one had none of
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "interface GigabitEthernet1/0/7",
                 "no switchport",
@@ -14731,7 +14736,7 @@ mod tests {
         let (out, r) = s.type_line("xconnect 10.0.0.2 200 encapsulation mpls");
         assert_eq!(r, Result::Ok, "{out:?}");
         // a port's `ptp ?` offers `enable` alone; the switch takes `ptp sync` all the same
-        let mut s = typed_24t(&e, &["interface GigabitEthernet1/0/3"]);
+        let mut s = typed_24t(e, &["interface GigabitEthernet1/0/3"]);
         let (out, r) = s.type_line("ptp sync interval 1");
         assert_eq!(r, Result::Ok, "{out:?}");
         assert_eq!(s.type_line("ptp announce interval 1").1, Result::Error);
@@ -14746,7 +14751,7 @@ mod tests {
             out.join("\n")
         };
         // a VRF the switch does not hold, each command family in its own words
-        let mut s = typed_24t(&e, &[]);
+        let mut s = typed_24t(e, &[]);
         for (line, want) in [
             (
                 "ip multicast-routing vrf V1",
@@ -14771,33 +14776,33 @@ mod tests {
         ] {
             assert_eq!(said(&mut s, line), want);
         }
-        let mut s = typed_24t(&e, &["interface Vlan10"]);
+        let mut s = typed_24t(e, &["interface Vlan10"]);
         assert_eq!(said(&mut s, "vrf forwarding V1"), "% VRF V1 not configured");
-        let mut s = typed_24t(&e, &["vrf definition V1", "exit", "interface Vlan10"]);
+        let mut s = typed_24t(e, &["vrf definition V1", "exit", "interface Vlan10"]);
         assert_eq!(s.type_line("vrf forwarding V1").1, Result::Ok);
         // an OSPF process in a VRF, from a process's mode too, which hands the line up
-        let mut s = typed_24t(&e, &["router ospf 1"]);
+        let mut s = typed_24t(e, &["router ospf 1"]);
         assert_eq!(
             said(&mut s, "router ospf 12 vrf V2"),
             "Unknown VRF specified"
         );
         assert_eq!(s.mode(), "config");
-        let mut s = typed_24t(&e, &["vrf definition V2", "exit"]);
+        let mut s = typed_24t(e, &["vrf definition V2", "exit"]);
         assert_eq!(s.type_line("router ospf 12 vrf V2").1, Result::Ok);
         assert_eq!(s.mode(), "config-router");
         // a global SXP filter group before its filter list, from a filter group's mode too
-        let mut s = typed_24t(&e, &["cts sxp filter-group listener FGA"]);
+        let mut s = typed_24t(e, &["cts sxp filter-group listener FGA"]);
         assert_eq!(
             said(&mut s, "cts sxp filter-group listener global FLB"),
             "Filter-list FLB not configured"
         );
         assert_eq!(s.mode(), "config");
-        let mut s = typed_24t(&e, &["cts sxp filter-list FLB", "exit"]);
+        let mut s = typed_24t(e, &["cts sxp filter-list FLB", "exit"]);
         assert_eq!(
             s.type_line("cts sxp filter-group speaker global FLB").1,
             Result::Ok
         );
-        let mut s = typed_24t(&e, &["router bgp 65000"]);
+        let mut s = typed_24t(e, &["router bgp 65000"]);
         assert_eq!(
             said(&mut s, "address-family ipv4 vrf V1"),
             "% VRF V1 does not exist."
@@ -14805,7 +14810,7 @@ mod tests {
         assert_eq!(s.mode(), "config-router");
         // a neighbor's policy, once the process has an address family; a template not made
         let mut s = typed_24t(
-            &e,
+            e,
             &["router bgp 65000", "neighbor 10.0.0.2 remote-as 65001"],
         );
         assert_eq!(s.type_line("neighbor 10.0.0.2 activate").1, Result::Ok);
@@ -14824,20 +14829,20 @@ mod tests {
             Result::Ok
         );
         // a private VLAN association naming a VLAN the switch lacks, the primary read first
-        let mut s = typed_24t(&e, &["vlan 20"]);
+        let mut s = typed_24t(e, &["vlan 20"]);
         assert_eq!(
             said(&mut s, "private-vlan association 501-503"),
             "%Command rejected: invalid private vlan association between vlan20 and vlan501. \
              VLAN 501 data is not available."
         );
-        let mut s = typed_24t(&e, &["vlan 20", "exit", "interface GigabitEthernet1/0/5"]);
+        let mut s = typed_24t(e, &["vlan 20", "exit", "interface GigabitEthernet1/0/5"]);
         assert_eq!(
             said(&mut s, "switchport private-vlan host-association 3 20"),
             "%Command rejected: invalid private vlan association between vlan3 and vlan20. \
              VLAN 3 data is not available."
         );
         // a secondary VLAN's SVI must be down
-        let mut s = typed_24t(&e, &["vlan 30", "exit", "interface Vlan30", "vlan 30"]);
+        let mut s = typed_24t(e, &["vlan 30", "exit", "interface Vlan30", "vlan 30"]);
         assert_eq!(
             said(&mut s, "private-vlan isolated"),
             "%Command rejected: invalid private vlan type assignment. VLAN 30's interface is not \
@@ -14845,7 +14850,7 @@ mod tests {
         );
         // the tunnels PIM registers through, past those configured
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "ip multicast-routing",
                 "interface Loopback0",
@@ -14864,7 +14869,7 @@ mod tests {
         }
         assert_eq!(s.type_line("interface tunnel 3").1, Result::Ok);
         // a policy an interface or VLAN names before it exists, its removal too
-        let mut s = typed_24t(&e, &["interface GigabitEthernet1/0/3"]);
+        let mut s = typed_24t(e, &["interface GigabitEthernet1/0/3"]);
         for line in ["service-policy input PM1", "no service-policy input PM1"] {
             assert_eq!(said(&mut s, line), "% policy map PM1 not configured");
         }
@@ -14877,13 +14882,13 @@ mod tests {
                 format!("% Policy {policy} not defined for the feature\n")
             );
         }
-        let mut s = typed_24t(&e, &["vlan configuration 10"]);
+        let mut s = typed_24t(e, &["vlan configuration 10"]);
         assert_eq!(
             said(&mut s, "device-tracking attach-policy DT1"),
             "% Policy DT1 not defined for the feature\n"
         );
         // a route target before the VRF's route distinguisher
-        let mut s = typed_24t(&e, &["vrf definition V1"]);
+        let mut s = typed_24t(e, &["vrf definition V1"]);
         assert_eq!(
             said(&mut s, "route-target both 1:1"),
             "% VRF V1 does not have an RD configured, please configure the RD before configuring \
@@ -14892,7 +14897,7 @@ mod tests {
         assert_eq!(s.type_line("rd 1:1").1, Result::Ok);
         assert_eq!(s.type_line("route-target both 1:1").1, Result::Ok);
         // an OSPFv3 process opened the old way
-        let mut s = typed_24t(&e, &["router ospfv3 1", "exit"]);
+        let mut s = typed_24t(e, &["router ospfv3 1", "exit"]);
         assert_eq!(
             said(&mut s, "ipv6 router ospf 1"),
             "% OSPFv3: Use \"router ospfv3 1\" to configure this process\n% Failed to create \
@@ -14901,7 +14906,7 @@ mod tests {
         assert_eq!(s.mode(), "config");
         // a VFI named before its VPN ID
         let mut s = typed_24t(
-            &e,
+            e,
             &["l2vpn vfi context VF1", "exit", "vlan configuration 10"],
         );
         assert_eq!(
@@ -14909,7 +14914,7 @@ mod tests {
             "% VFI VF1 must be configured with a valid vpn id first."
         );
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "l2vpn vfi context VF1",
                 "vpn id 10",
@@ -14920,7 +14925,7 @@ mod tests {
         assert_eq!(s.type_line("member vfi VF1").1, Result::Ok);
         // an IP service on a LISP instance that carries Ethernet
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "router lisp",
                 "instance-id 3",
@@ -14934,12 +14939,12 @@ mod tests {
              remove L2 service first."
         );
         assert_eq!(s.mode(), "config-lisp-inst");
-        let mut s = typed_24t(&e, &["router lisp", "instance-id 4"]);
+        let mut s = typed_24t(e, &["router lisp", "instance-id 4"]);
         assert_eq!(s.type_line("service ipv4").1, Result::Ok);
         assert_eq!(s.mode(), "config-lisp-inst-srv-ipv4");
         // objects a line names before they exist: a NAT pool, access lists, role-based lists, a
         // trustpoint, a regex parameter map, a first-hop security policy
-        let mut s = typed_24t(&e, &[]);
+        let mut s = typed_24t(e, &[]);
         for (line, want) in [
             (
                 "ip nat inside source list 1 pool P1",
@@ -14967,7 +14972,7 @@ mod tests {
             assert_eq!(s.mode(), "config");
         }
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "ip nat pool P1 10.0.0.1 10.0.0.9 netmask 255.255.255.0",
                 "access-list 99 permit any",
@@ -14979,13 +14984,13 @@ mod tests {
         ] {
             assert_eq!(s.type_line(line).1, Result::Ok, "{line}");
         }
-        let mut s = typed_24t(&e, &["parameter-map type umbrella global"]);
+        let mut s = typed_24t(e, &["parameter-map type umbrella global"]);
         assert_eq!(
             said(&mut s, "local-domain RX1"),
             "% Parameter-map regex RX1 does not exist"
         );
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "parameter-map type regex RX1",
                 "exit",
@@ -14993,7 +14998,7 @@ mod tests {
             ],
         );
         assert_eq!(s.type_line("local-domain RX1").1, Result::Ok);
-        let mut s = typed_24t(&e, &["vlan configuration 10"]);
+        let mut s = typed_24t(e, &["vlan configuration 10"]);
         for line in [
             "ipv6 nd raguard attach-policy RG1",
             "ipv6 dhcp guard attach-policy DG1",
@@ -15005,7 +15010,7 @@ mod tests {
             );
         }
         // a classifier condition while the classifier runs
-        let mut s = typed_24t(&e, &["device classifier"]);
+        let mut s = typed_24t(e, &["device classifier"]);
         assert_eq!(
             said(&mut s, "device classifier condition C1"),
             "% Device classifier is enabled.Please disable it and execute the command again."
@@ -15016,7 +15021,7 @@ mod tests {
         );
         // a subnet another interface holds, named by the lowest overlapping subnet
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "interface Vlan30",
                 "ip address 10.30.0.1 255.255.255.0",
@@ -15035,7 +15040,7 @@ mod tests {
         );
         // a BGP neighbor activated before its remote AS
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "router bgp 65000",
                 "neighbor 10.0.0.2 remote-as 65001",
@@ -15049,7 +15054,7 @@ mod tests {
         );
         // in the router's own mode: any neighbor line but its remote AS, peer group or template
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "interface Vlan20",
                 "ip address 10.20.0.1 255.255.255.0",
@@ -15088,7 +15093,7 @@ mod tests {
     fn a_show_naming_a_vrf_the_switch_lacks_says_what_ios_xe_says() {
         let e = c9300_17_6();
         let stack = crate::platform::parse_stack("C9300-24T").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         for (line, want) in [
             (
@@ -15124,7 +15129,7 @@ mod tests {
             out.join("\n")
         };
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "monitor session 1 source interface GigabitEthernet1/0/5",
                 "monitor session 1 destination interface GigabitEthernet1/0/6",
@@ -15197,7 +15202,7 @@ mod tests {
     #[test]
     fn portfast_warns_when_it_changes_and_says_where_it_takes_effect() {
         let e = c9300_17_6();
-        let mut s = typed_24t(&e, &["interface GigabitEthernet1/0/12"]);
+        let mut s = typed_24t(e, &["interface GigabitEthernet1/0/12"]);
         let warning = [
             "%Warning: portfast should only be enabled on ports connected to a single",
             " host. Connecting hubs, concentrators, switches, bridges, etc... to this",
@@ -15226,7 +15231,7 @@ mod tests {
     #[test]
     fn mka_mld_and_dhcpv6_server_lines_warn_as_ios_xe_does() {
         let e = c9300_17_6();
-        let mut s = typed_24t(&e, &["mka policy P1"]);
+        let mut s = typed_24t(e, &["mka policy P1"]);
         let (out, r) = s.type_line("macsec-cipher-suite gcm-aes-256");
         assert_eq!(r, Result::Ok);
         assert_eq!(
@@ -15238,7 +15243,7 @@ mod tests {
             ]
         );
         assert_eq!(s.type_line("macsec-cipher-suite gcm-aes-256").0.len(), 0);
-        let mut s = typed_24t(&e, &["interface Vlan20"]);
+        let mut s = typed_24t(e, &["interface Vlan20"]);
         let (out, r) = s.type_line("ipv6 mld static-group ff04::10 include 100::1");
         assert_eq!(
             (out, r),
@@ -15268,10 +15273,10 @@ mod tests {
                 Result::Ok
             )
         );
-        let mut s = typed_24t(&e, &["ipv6 dhcp pool POOLB", "exit", "interface Vlan20"]);
+        let mut s = typed_24t(e, &["ipv6 dhcp pool POOLB", "exit", "interface Vlan20"]);
         let (out, r) = s.type_line("ipv6 dhcp server POOLB");
         assert_eq!((out.len(), r), (0, Result::Ok), "{out:?}");
-        let mut s = typed_24t(&e, &["ipv6 multicast-routing", "interface Vlan20"]);
+        let mut s = typed_24t(e, &["ipv6 multicast-routing", "interface Vlan20"]);
         let (out, r) = s.type_line("ipv6 mld static-group ff04::10 include 100::1");
         assert_eq!((out.len(), r), (0, Result::Ok));
     }
@@ -15279,7 +15284,7 @@ mod tests {
     #[test]
     fn auto_qos_and_a_default_sgt_mapping_warn_as_ios_xe_does() {
         let e = c9300_17_6();
-        let mut s = typed_24t(&e, &[]);
+        let mut s = typed_24t(e, &[]);
         let (out, r) = s.type_line("auto qos global compact");
         assert_eq!(r, Result::Ok);
         assert_eq!(
@@ -15292,7 +15297,7 @@ mod tests {
             out,
             ["%Please ensure default route is created using ip route 0.0.0.0 command"]
         );
-        let mut s = typed_24t(&e, &["ip route 0.0.0.0 0.0.0.0 10.0.0.1"]);
+        let mut s = typed_24t(e, &["ip route 0.0.0.0 0.0.0.0 10.0.0.1"]);
         let (out, r) = s.type_line("cts role-based sgt-map 0.0.0.0/0 sgt 3");
         assert_eq!((out.len(), r), (0, Result::Ok));
     }
@@ -15300,7 +15305,7 @@ mod tests {
     #[test]
     fn an_ospf_reference_bandwidth_change_warns_once() {
         let e = c9300_17_6();
-        let mut s = typed_24t(&e, &["router ospf 1"]);
+        let mut s = typed_24t(e, &["router ospf 1"]);
         let (out, r) = s.type_line("auto-cost reference-bandwidth 5");
         assert_eq!(r, Result::Ok);
         assert_eq!(
@@ -15318,7 +15323,7 @@ mod tests {
     fn a_line_needing_configuration_first_says_what_ios_xe_says() {
         let e = c9300_17_6();
         let refused = |opened: &[&str], line: &str, said: &[&str]| {
-            let mut s = typed_24t(&e, opened);
+            let mut s = typed_24t(e, opened);
             let (out, r) = s.type_line(line);
             assert_eq!(
                 (out, r),
@@ -15395,7 +15400,7 @@ mod tests {
             &["% No such neighbor or address family"],
         );
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "router bgp 65000",
                 "neighbor 10.0.0.1 remote-as 65001",
@@ -15484,22 +15489,19 @@ mod tests {
             ],
         );
         // the same lines once the configuration has what they need
-        let mut s = typed_24t(&e, &["router rip"]);
+        let mut s = typed_24t(e, &["router rip"]);
         assert_eq!(s.type_line("offset-list 21 out 10").1, Result::Ok);
         assert_eq!(s.type_line("ip msdp redistribute list 100").1, Result::Ok);
-        let mut s = typed_24t(
-            &e,
-            &["track 2 interface GigabitEthernet1/0/3 line-protocol"],
-        );
+        let mut s = typed_24t(e, &["track 2 interface GigabitEthernet1/0/3 line-protocol"]);
         assert_eq!(
             s.type_line("track 2 interface GigabitEthernet1/0/1 ip routing")
                 .1,
             Result::Ok
         );
-        let mut s = typed_24t(&e, &["interface GigabitEthernet1/0/1", "speed 100"]);
+        let mut s = typed_24t(e, &["interface GigabitEthernet1/0/1", "speed 100"]);
         assert_eq!(s.type_line("duplex half").1, Result::Ok);
         let mut s = typed_24t(
-            &e,
+            e,
             &["interface GigabitEthernet1/0/3", "switchport mode access"],
         );
         assert_eq!(s.type_line("switchport nonegotiate").1, Result::Ok);
@@ -15508,13 +15510,13 @@ mod tests {
             s.type_line("snmp-server engineID local 0123456789").1,
             Result::Ok
         );
-        let mut s = typed_24t(&e, &[af[0], af[1], "mdt default 226.10.10.10"]);
+        let mut s = typed_24t(e, &[af[0], af[1], "mdt default 226.10.10.10"]);
         assert_eq!(s.type_line("mdt default 226.10.10.10").1, Result::Ok);
-        let mut s = typed_24t(&e, &["router isis T1", "net 49.0001.0000.0000.0001.00"]);
+        let mut s = typed_24t(e, &["router isis T1", "net 49.0001.0000.0000.0001.00"]);
         assert_eq!(s.type_line("nsf cisco").1, Result::Ok);
-        let mut s = typed_24t(&e, &["router ospf 1"]);
+        let mut s = typed_24t(e, &["router ospf 1"]);
         assert_eq!(s.type_line("nsf ietf restart-interval 60").1, Result::Ok);
-        let mut s = typed_24t(&e, &["spanning-tree mode mst", "end"]);
+        let mut s = typed_24t(e, &["spanning-tree mode mst", "end"]);
         let (out, _) = s.type_line("show spanning-tree mst 3 detail");
         assert_ne!(
             out.first().map(String::as_str),
@@ -15525,7 +15527,7 @@ mod tests {
             out.first().map(String::as_str),
             Some("% Switch is not in mst mode")
         );
-        let mut s = typed_24t(&e, &["end"]);
+        let mut s = typed_24t(e, &["end"]);
         let (out, r) = s.type_line("show spanning-tree mst configuration");
         assert_eq!(r, Result::Ok);
         assert_eq!(
@@ -15538,7 +15540,7 @@ mod tests {
     #[test]
     fn a_line_its_configuration_already_answers_says_what_ios_xe_says() {
         let e = c9300_17_6();
-        let mut s = typed_24t(&e, &["spanning-tree backbonefast"]);
+        let mut s = typed_24t(e, &["spanning-tree backbonefast"]);
         let (out, r) = s.type_line("spanning-tree backbonefast");
         assert_eq!(
             (out, r),
@@ -15547,7 +15549,7 @@ mod tests {
                 Result::Error
             )
         );
-        let mut s = typed_24t(&e, &["template T1"]);
+        let mut s = typed_24t(e, &["template T1"]);
         let (out, r) = s.type_line("spanning-tree port-priority 20");
         assert_eq!(
             (out, r),
@@ -15561,11 +15563,11 @@ mod tests {
         );
         assert_eq!(s.type_line("spanning-tree port-priority 32").1, Result::Ok);
         let co_exist = "% prefix-list and access-list can not co-exist in one route-map sequence.";
-        let mut s = typed_24t(&e, &["route-map RM1 permit 10"]);
+        let mut s = typed_24t(e, &["route-map RM1 permit 10"]);
         // with no prefix list the sequence takes access lists
         assert_eq!(s.type_line("match ip address 5").1, Result::Ok);
         let mut s = typed_24t(
-            &e,
+            e,
             &["route-map RM1 permit 10", "match ip address prefix-list P1"],
         );
         let (out, r) = s.type_line("match ip address 5 80");
@@ -15581,7 +15583,7 @@ mod tests {
         let e = c9300_17_6();
         // the first control policy asks to convert the 802.1X configuration; `yes` converts it
         let mut s = typed_24t(
-            &e,
+            e,
             &["policy-map type control subscriber PC1", "yes", "exit"],
         );
         let (out, r) = s.type_line("policy-map type control subscriber PC1");
@@ -15592,7 +15594,7 @@ mod tests {
              \"PC1\" has already been applied."
         );
         let mut s = typed_24t(
-            &e,
+            e,
             &["interface Vlan20", "ip address 10.20.0.1 255.255.255.0"],
         );
         let (out, r) = s.type_line("standby 1 ip 10.1.1.254");
@@ -15635,7 +15637,7 @@ mod tests {
         // a group with no address yet takes both
         assert_eq!(s.type_line("standby 3 ipv6 autoconfig").1, Result::Ok);
         assert_eq!(s.type_line("standby 4 ip").1, Result::Ok);
-        let mut s = typed_24t(&e, &["mka policy 2", "exit"]);
+        let mut s = typed_24t(e, &["mka policy 2", "exit"]);
         let (out, r) = s.type_line("mka policy 2");
         assert_eq!(r, Result::Ok);
         assert_eq!(
@@ -15651,11 +15653,11 @@ mod tests {
         );
         assert_eq!(s.mode(), "config-mka-policy");
         // legacy 802.1X configuration takes the line silently, new-style calls it deprecated
-        let mut s = typed_24t(&e, &["aaa new-model", "interface GigabitEthernet1/0/4"]);
+        let mut s = typed_24t(e, &["aaa new-model", "interface GigabitEthernet1/0/4"]);
         let (out, r) = s.type_line("authentication port-control auto");
         assert_eq!((out, r), (vec![], Result::Ok));
         let mut s = typed_24t(
-            &e,
+            e,
             &[
                 "aaa new-model",
                 "policy-map type control subscriber PC",
@@ -15690,9 +15692,9 @@ mod tests {
              authentication port-control auto\n mab\n dot1x pae authenticator\n\
              spanning-tree portfast\nend\n";
         let r = crate::release::Release::parse("17.6").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+        let e = Engine::shared("c9200", r);
         let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         crate::check::type_into(&mut s, BASE);
         assert_eq!(s.mode(), "config-if");
         assert_eq!(s.type_line("exit").1, Result::Ok);
@@ -15799,10 +15801,10 @@ mod tests {
             interface GigabitEthernet1/0/12\n switchport mode access\n\
              authentication port-control auto\n mab\n dot1x pae authenticator\n!\nend\n";
         let r = crate::release::Release::parse("15.2(2)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
         let session = |base: &str| {
-            let mut s = Session::new(&e, Device::new(stack.clone()));
+            let mut s = Session::new(e, Device::new(stack.clone()));
             crate::check::type_into(&mut s, base);
             s.type_line("end");
             s.type_line("configure terminal");
@@ -15918,9 +15920,9 @@ mod tests {
         // the lab WS-C2960X-24PS-L's Enter audit (15.2(7)E0a): roots its book does not hold, which
         // its crawl offers with no `<cr>` after them, are incomplete
         let r = crate::release::Release::parse("15.2(7)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         let incomplete = (
             vec!["% Incomplete command.".to_string(), String::new()],
@@ -15950,9 +15952,9 @@ mod tests {
         // the lab C9200L-48T-4G's (17.6.4 and 17.15.6) answered `set` incomplete
         for release in ["17.6", "17.15"] {
             let r = crate::release::Release::parse(release).unwrap();
-            let e = Engine::new(crate::grammars::grammar("c9200", r).unwrap());
+            let e = Engine::shared("c9200", r);
             let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-            let mut s = Session::new(&e, Device::new(stack));
+            let mut s = Session::new(e, Device::new(stack));
             s.type_line("enable");
             for w in ["show", "clear", "debug"] {
                 assert_eq!(s.type_line(w), hint(w), "{release}");
@@ -15976,10 +15978,10 @@ mod tests {
             ip access-list standard S1\n permit 192.0.2.0 0.0.0.255\n!\n\
             ip access-list extended E1\n permit ip any any\n!\nend\n";
         let r = crate::release::Release::parse("15.2(7)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
         let session = |base: &str| {
-            let mut s = Session::new(&e, Device::new(stack.clone()));
+            let mut s = Session::new(e, Device::new(stack.clone()));
             crate::check::type_into(&mut s, base);
             s.type_line("end");
             s.type_line("configure terminal");
@@ -16092,7 +16094,7 @@ mod tests {
     fn a_first_word_a_submode_only_abbreviates_is_the_enclosing_mode_s_whole_word() {
         let e = c9300_17_6();
         // the key chain's `key` takes a number; the key's own `key-string` is not read
-        let mut s = typed_24t(&e, &["key chain K1", "key 1"]);
+        let mut s = typed_24t(e, &["key chain K1", "key 1"]);
         for line in ["key rad123", "key 0 auth-key"] {
             let (out, r) = s.type_line(line);
             assert_eq!(r, Result::Error);
@@ -16114,7 +16116,7 @@ mod tests {
     #[test]
     fn a_vlan_list_written_with_spaces_is_one_list() {
         let e = c9300_17_6();
-        let mut s = typed_24t(&e, &[]);
+        let mut s = typed_24t(e, &[]);
         let (out, r) = s.type_line("monitor session 2 filter vlan 1 - 5 , 9");
         assert_eq!(r, Result::Ok, "{out:?}");
         // a comma kept against the VLAN before it is no such list
@@ -16162,25 +16164,25 @@ mod tests {
             ),
         ];
         for (opened, line, mode) in cases {
-            let mut s = typed_24t(&e, opened);
+            let mut s = typed_24t(e, opened);
             let (out, r) = s.type_line(line);
             assert_eq!(r, Result::Ok, "{line}: {out:?}");
             assert_eq!(s.mode(), mode, "{line}");
         }
         // a monitor named as the guide's placeholder is a name
-        let mut s = typed_24t(&e, &[]);
+        let mut s = typed_24t(e, &[]);
         assert_eq!(s.type_line("flow monitor M").1, Result::Ok);
         assert_eq!(s.mode(), "config-flow-monitor");
         // a VLAN's own mode takes no mDNS gateway: global configuration does
-        let mut s = typed_24t(&e, &["vlan 10"]);
+        let mut s = typed_24t(e, &["vlan 10"]);
         assert_eq!(s.type_line("mdns-sd gateway").1, Result::Ok);
         assert_eq!(s.mode(), "config-mdns-sd");
     }
 
     /// The C9300 17.6 books with the crawls the corpus ships, network-essentials' among them.
-    fn shipped_17_6() -> Engine {
+    fn shipped_17_6() -> &'static Engine {
         let r = crate::release::Release::parse("17.6").unwrap();
-        Engine::new(crate::grammars::grammar("c9300", r).unwrap())
+        Engine::shared("c9300", r)
     }
 
     const ESSENTIALS: &str = "license boot level network-essentials addon dna-essentials";
@@ -16205,23 +16207,23 @@ mod tests {
             ("monitor session 2 type erspan-source", 18),
             ("interface pseudowire 100", 11),
         ] {
-            let mut s = configured(&e, &[ESSENTIALS]);
+            let mut s = configured(e, &[ESSENTIALS]);
             let refused = (invalid_under("Switch(config)#", column), Result::Error);
             assert_eq!(s.type_line(line), refused, "{line}");
             assert_eq!(s.mode(), "config", "{line}");
-            let mut s = configured(&e, &[LICENSE]);
+            let mut s = configured(e, &[LICENSE]);
             assert_eq!(s.type_line(line).1, Result::Ok, "{line}");
         }
         // `l2 traceroute` taken though `?` offers no `l2`, `l2 vfi` refused at the `vfi`
-        let mut s = configured(&e, &[ESSENTIALS]);
+        let mut s = configured(e, &[ESSENTIALS]);
         assert_eq!(s.type_line("l2 traceroute").1, Result::Ok);
-        let mut s = configured(&e, &[ESSENTIALS]);
+        let mut s = configured(e, &[ESSENTIALS]);
         assert_eq!(
             s.type_line("l2 vfi v2 autodiscovery").0,
             invalid_under("Switch(config)#", 3)
         );
         // `net` taken first though `?` lists it nowhere, the NET after it refused
-        let mut s = configured(&e, &[ESSENTIALS]);
+        let mut s = configured(e, &[ESSENTIALS]);
         assert_eq!(
             s.type_line("net 47.0004.004d.0001.0001.0c11.1111.00").0,
             invalid_under("Switch(config)#", 4)
@@ -16232,13 +16234,13 @@ mod tests {
             "interface GigabitEthernet1/0/7.10",
             "encapsulation dot1Q 10",
         ];
-        let mut s = configured(&e, &subif);
+        let mut s = configured(e, &subif);
         assert_eq!(
             s.type_line("xconnect 10.0.0.2 200 encapsulation mpls").0,
             invalid_under("Switch(config-subif)#", 0)
         );
         // an EXEC line naming an interface type the level does not list, under the `-`
-        let mut s = configured(&e, &[ESSENTIALS]);
+        let mut s = configured(e, &[ESSENTIALS]);
         s.type_line("end");
         assert_eq!(
             s.type_line("show ip ospf neighbor Tunnel-tp").0,
@@ -16250,7 +16252,7 @@ mod tests {
     fn a_protocol_or_vrf_the_level_leaves_out_says_what_the_lab_switch_said() {
         let e = shipped_17_6();
         let said = |s: &mut Session, line: &str| s.type_line(line);
-        let mut s = configured(&e, &[ESSENTIALS]);
+        let mut s = configured(e, &[ESSENTIALS]);
         for line in ["router bgp 65000", "router isis"] {
             let (out, r) = said(&mut s, line);
             assert_eq!(r, Result::Error, "{line}");
@@ -16268,7 +16270,7 @@ mod tests {
         );
         // the management port's VRF is taken, and at network-advantage every one
         assert_eq!(said(&mut s, "vrf definition Mgmt-vrf").1, Result::Ok);
-        let mut s = configured(&e, &[LICENSE]);
+        let mut s = configured(e, &[LICENSE]);
         for line in ["router bgp 65000", "exit", "vrf definition blue"] {
             assert_eq!(said(&mut s, line).1, Result::Ok, "{line}");
         }
@@ -16282,11 +16284,11 @@ mod tests {
         // placeholder put it under the `a`
         let e = shipped_17_6();
         for level in [LICENSE, ESSENTIALS] {
-            let mut s = configured(&e, &[level]);
+            let mut s = configured(e, &[level]);
             let refused = s.type_line("configure terminal").0;
             assert_eq!(refused, invalid_under("Switch(config)#", 8), "{level}");
         }
-        let mut s = configured(&e, &[ESSENTIALS, "vlan 360"]);
+        let mut s = configured(e, &[ESSENTIALS, "vlan 360"]);
         assert_eq!(
             s.type_line("avb").0,
             invalid_under("Switch(config-vlan)#", 1)
@@ -16369,7 +16371,7 @@ mod tests {
         let e = shipped_17_6();
         let typed = |level: &str, line: &str| {
             let stack = crate::platform::parse_stack("C9300-24T+C9300-NM-4G").unwrap();
-            let mut s = Session::new(&e, Device::new(stack));
+            let mut s = Session::new(e, Device::new(stack));
             for (l, boot) in [
                 ("enable", false),
                 ("configure terminal", false),
@@ -16397,9 +16399,9 @@ mod tests {
         s
     }
 
-    fn c9200_17_6() -> Engine {
+    fn c9200_17_6() -> &'static Engine {
         let r = crate::release::Release::parse("17.6").unwrap();
-        Engine::new(crate::grammars::grammar("c9200", r).unwrap())
+        Engine::shared("c9200", r)
     }
 
     #[test]
@@ -16407,7 +16409,7 @@ mod tests {
         // the lab C9200L-48T-4G, 17.6.4: the sample lines' `10.1.1.1 10.1.1.1` refused, an
         // example's `255.240.0.0` taken
         let e = c9200_17_6();
-        let mut s = c9200l_config(&e);
+        let mut s = c9200l_config(e);
         s.type_line("router ospf 1");
         let (out, _) = s.type_line("network 10.1.1.1 10.1.1.1 area 0");
         assert!(
@@ -16436,7 +16438,7 @@ mod tests {
     fn interface_numbers_are_offered_and_refused_past_the_top_as_the_lab_c9200l_did() {
         // the lab C9200L-48T-4G, 17.6.4
         let e = c9200_17_6();
-        let mut s = c9200l_config(&e);
+        let mut s = c9200l_config(e);
         for (text, range) in [
             (
                 "interface Port-channel ",
@@ -16496,7 +16498,7 @@ mod tests {
     fn every_member_s_provision_is_offered_the_crawled_member_s_models() {
         // the lab C9200L-48T-4G, 17.6.4: switch 2 answered as the crawl's switch 1
         let e = c9200_17_6();
-        let s = c9200l_config(&e);
+        let s = c9200l_config(e);
         let models = s.help("switch 2 provision ");
         assert!(
             models
@@ -16511,7 +16513,7 @@ mod tests {
     fn a_loopback_refuses_an_address_from_dhcp_at_dhcp() {
         // the lab C9200L-48T-4G, 17.6.4
         let e = c9200_17_6();
-        let mut s = c9200l_config(&e);
+        let mut s = c9200l_config(e);
         s.type_line("interface Loopback5");
         let (out, r) = s.type_line("ip address dhcp");
         assert_eq!(r, Result::Error);
@@ -16528,7 +16530,7 @@ mod tests {
     fn vtp_lines_say_what_they_did_as_the_lab_c9200l_said_it() {
         // the lab C9200L-48T-4G, 17.6.4
         let e = c9200_17_6();
-        let mut s = c9200l_config(&e);
+        let mut s = c9200l_config(e);
         let said = |m: &str| (vec![m.to_string()], Result::Ok);
         let refused = |m: &str| (vec![m.to_string()], Result::Error);
         for (line, answer) in [
@@ -16576,9 +16578,9 @@ mod tests {
     fn vtp_lines_say_what_they_did_as_the_lab_2960x_said_it() {
         // the lab WS-C2960X-24PS-L, 15.2(7)E0a, the book's VTP examples in order
         let r = crate::release::Release::parse("15.2(7)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         s.type_line("configure terminal");
         let said = |m: &str| (vec![m.to_string()], Result::Ok);
@@ -16643,7 +16645,7 @@ mod tests {
     fn a_vtp_server_below_version_3_fails_an_extended_vlan_and_a_version_3_one_any_vlan() {
         // the lab C9200L-48T-4G, 17.6.4
         let e = c9200_17_6();
-        let mut s = c9200l_config(&e);
+        let mut s = c9200l_config(e);
         s.type_line("vlan 4000");
         s.type_line("name LABEXT");
         let (out, r) = s.type_line("exit");
@@ -16688,7 +16690,7 @@ mod tests {
     fn a_certificate_s_hex_is_read_in_its_own_mode_until_quit() {
         // the lab C9200L-48T-4G, 17.6.4
         let e = c9200_17_6();
-        let mut s = c9200l_config(&e);
+        let mut s = c9200l_config(e);
         for l in [
             "crypto pki trustpoint TP1",
             "enrollment terminal",
@@ -16721,7 +16723,7 @@ mod tests {
         // the lab C9200L-48T-4G, 17.6.4 and 17.15.6
         let e = c9200_17_6();
         let stack = crate::platform::parse_stack("C9200L-48T-4G").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         assert_eq!(
             s.type_line("authentication display config-mode").0,
@@ -16756,7 +16758,7 @@ mod tests {
     fn a_control_policy_event_typed_bare_is_match_all_and_opens_its_classes() {
         // the lab C9200L-48T-4G, 17.6.4 and 17.15.6
         let e = c9200_17_6();
-        let mut s = c9200l_config(&e);
+        let mut s = c9200l_config(e);
         s.type_line("policy-map type control subscriber P1");
         // the first control policy asks to convert the 802.1X configuration
         assert_eq!(s.type_line("yes").1, Result::Ok);
@@ -16783,9 +16785,9 @@ mod tests {
     fn a_2960_x_reads_an_interface_typed_with_its_number_against_its_own_types() {
         // the lab WS-C2960X-24PS-L, 15.2(7)E0a: taken, or the column of its caret
         let r = crate::release::Release::parse("15.2(7)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         s.type_line("configure terminal");
         for (line, caret) in [
@@ -16824,9 +16826,9 @@ mod tests {
     fn a_2960_x_reads_its_crawl_past_a_list_s_second_value_and_under_any_kind_of_class_map() {
         // the lab WS-C2960X-24PS-L, 15.2(2)E5: its book examples, taken or refused at the caret
         let r = crate::release::Release::parse("15.2(2)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         s.type_line("configure terminal");
         let took = |s: &mut Session, line: &str| {
@@ -16870,9 +16872,9 @@ mod tests {
         // the lab WS-C2960X-24PS-L, 15.2(2)E5: the most each list took, and the caret under the
         // value past it
         let r = crate::release::Release::parse("15.2(2)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         s.type_line("configure terminal");
         // the line with the most values, then one more value: refused under it
@@ -16923,9 +16925,9 @@ mod tests {
     fn a_2960_x_asks_before_aaa_goes_back_off_and_its_querier_says_what_vlans_lack() {
         // the lab WS-C2960X-24PS-L, 15.2(7)E0a
         let r = crate::release::Release::parse("15.2(7)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         s.type_line("configure terminal");
         assert_eq!(
@@ -16952,9 +16954,9 @@ mod tests {
     }
 
     /// A 2960-X at 15.2(2)E, at the privileged prompt.
-    fn lab_2960x_e5() -> Engine {
+    fn lab_2960x_e5() -> &'static Engine {
         let r = crate::release::Release::parse("15.2(2)E").unwrap();
-        Engine::new(crate::grammars::grammar("c2960x", r).unwrap())
+        Engine::shared("c2960x", r)
     }
 
     #[test]
@@ -16963,7 +16965,7 @@ mod tests {
         // the lab WS-C2960X-24PS-L, 15.2(2)E5, under lanbase-default
         let e = lab_2960x_e5();
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         s.type_line("configure terminal");
         let stored = vec![
@@ -17061,9 +17063,9 @@ mod tests {
     fn a_2960_x_at_15_2_7_sizes_lanbase_default_for_more_mac_addresses_and_policy_routing() {
         // the lab WS-C2960X-24PS-L, 15.2(7)E0a, under lanbase-default with lanbase-routing stored
         let r = crate::release::Release::parse("15.2(7)E").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c2960x", r).unwrap());
+        let e = Engine::shared("c2960x", r);
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         s.type_line("configure terminal");
         assert_eq!(s.type_line("sdm prefer lanbase-routing").0.len(), 3);
@@ -17127,7 +17129,7 @@ mod tests {
         let e = lab_2960x_e5();
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
         let stamps = |lines: &[&str]| {
-            let mut s = Session::new(&e, Device::new(stack.clone()));
+            let mut s = Session::new(e, Device::new(stack.clone()));
             s.type_line("enable");
             s.type_line("configure terminal");
             s.type_line("service timestamps debug datetime msec");
@@ -17194,7 +17196,7 @@ mod tests {
         // the lab WS-C2960X-24PS-L, 15.2(2)E5: each taken without a word
         let e = lab_2960x_e5();
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         s.type_line("configure terminal");
         for l in [
@@ -17215,7 +17217,7 @@ mod tests {
         // the lab WS-C2960X-24PS-L, 15.2(2)E5, name lookup on and no name server set
         let e = lab_2960x_e5();
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         s.type_line("configure terminal");
         let looked = |n: &str| format!("Translating \"{n}\"...domain server (255.255.255.255)");
@@ -17324,7 +17326,7 @@ mod tests {
         // them in (round-robin, multicast, lists, lookup, name) is left to the order tables
         let e = lab_2960x_e5();
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         s.type_line("configure terminal");
         let domain = |s: &Session| {
@@ -17377,7 +17379,7 @@ mod tests {
         // the lab WS-C2960X-24PS-L, 15.2(2)E5
         let e = lab_2960x_e5();
         let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-        let mut s = Session::new(&e, Device::new(stack.clone()));
+        let mut s = Session::new(e, Device::new(stack.clone()));
         s.type_line("enable");
         s.type_line("configure terminal");
         assert_eq!(s.type_line("no ip domain lookup"), (vec![], Result::Ok));
@@ -17401,7 +17403,7 @@ mod tests {
         );
         // a name server may answer a name, where vswitch cannot tell; a word EXEC knows no command
         // for is no host it answers
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         s.type_line("configure terminal");
         s.type_line("ip name-server 192.0.2.53");
@@ -17423,9 +17425,9 @@ mod tests {
     fn ios_xe_says_on_one_line_that_a_word_exec_knows_no_command_for_names_no_host() {
         // the lab C9300-24T (17.6.4): `xyzzy` at `#`
         let r = crate::release::Release::parse("17.6").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9300", r).unwrap());
+        let e = Engine::shared("c9300", r);
         let stack = crate::platform::parse_stack("C9300-24T").unwrap();
-        let mut s = Session::new(&e, Device::new(stack));
+        let mut s = Session::new(e, Device::new(stack));
         s.type_line("enable");
         assert_eq!(
             s.type_line("xyzzy"),

@@ -1164,8 +1164,8 @@ pub fn connect_with(
 mod tests {
     use super::*;
 
-    fn engine() -> Engine {
-        Engine::new(grammars::grammar("c9300", release::DEFAULT).unwrap())
+    fn engine() -> &'static Engine {
+        Engine::shared("c9300", release::DEFAULT)
     }
 
     /// Switches `a` and `b` from configuration text on the given hardware, cabled as listed.
@@ -1294,7 +1294,7 @@ mod tests {
         let e = engine();
         let config = "interface range GigabitEthernet1/0/1 - 2\n channel-group 1 mode active\n";
         let (mut built, r) = lab(
-            &e,
+            e,
             ("C9300-24T", config),
             ("C9300-24T", ""),
             &[("a:Gi1/0/1", "a:Gi1/0/2", None)],
@@ -1333,11 +1333,11 @@ mod tests {
     #[test]
     fn a_cable_comes_up_only_when_both_ends_can_run_it() {
         let e = engine();
-        let (built, r) = lab(&e, (X, ""), (X, ""), &[("a:Twe1/0/1", "b:Twe1/0/1", None)]);
+        let (built, r) = lab(e, (X, ""), (X, ""), &[("a:Twe1/0/1", "b:Twe1/0/1", None)]);
         assert!(has(&r.findings, "a Twe1/0/1 takes a transceiver"), "{r:?}");
         assert!(built[0].session.device.links.is_empty());
         let (_, r) = lab(
-            &e,
+            e,
             (X, ""),
             (X, ""),
             &[("a:Twe1/0/1", "b:Twe1/0/1", Some("GLC-FE-100FX"))],
@@ -1347,7 +1347,7 @@ mod tests {
             "{r:?}"
         );
         let (_, r) = lab(
-            &e,
+            e,
             (X, ""),
             (X, ""),
             &[("a:Twe1/0/1", "b:Twe1/0/1", Some("SFP-X"))],
@@ -1357,7 +1357,7 @@ mod tests {
             "{r:?}"
         );
         let (_, r) = lab(
-            &e,
+            e,
             ("C9300-24T", ""),
             (X, ""),
             &[("a:Gi1/0/1", "b:Twe1/0/1", Some("SFP-10G-SR"))],
@@ -1365,7 +1365,7 @@ mod tests {
         assert!(has(&r.findings, "a Gi1/0/1 is RJ-45"), "{r:?}");
         // 100BASE-FX only where a switch ran it: the 9400 SFP card
         let (_, r) = lab(
-            &e,
+            e,
             ("C9300-24S", ""),
             ("C9300-24S", ""),
             &[("a:Gi1/0/1", "b:Gi1/0/1", Some("GLC-FE-100FX"))],
@@ -1374,17 +1374,17 @@ mod tests {
             has(&r.findings, "a Gi1/0/1 runs 1000; GLC-FE-100FX runs 100"),
             "{r:?}"
         );
-        let (_, r) = lab(&e, (X, &port(" speed 1000")), (X, ""), ONE);
+        let (_, r) = lab(e, (X, &port(" speed 1000")), (X, ""), ONE);
         assert!(has(&r.findings, "is set to speed 1000"), "{r:?}");
         // a port shut down keeps the link down, which may be the plan: a note
-        let (built, r) = lab(&e, (X, &port(" shutdown")), (X, ""), ONE);
+        let (built, r) = lab(e, (X, &port(" shutdown")), (X, ""), ONE);
         assert!(
             r.findings.is_empty() && has(&r.notes, "a Twe1/0/1 is shut down"),
             "{r:?}"
         );
         assert!(built[1].session.device.links.is_empty());
         let (_, r) = lab(
-            &e,
+            e,
             (X, ""),
             (X, ""),
             &[
@@ -1397,10 +1397,10 @@ mod tests {
 
     #[test]
     fn a_supervisor_uplink_the_pair_leaves_off_has_no_link() {
-        let e = Engine::new(grammars::grammar("c9400", Release::parse("17.5").unwrap()).unwrap());
+        let e = Engine::shared("c9400", Release::parse("17.5").unwrap());
         let core = "1=C9400-LC-48S,2=C9400-LC-24XS,3=C9400-SUP-1XL,4=C9400-SUP-1XL";
         let (_, r) = lab(
-            &e,
+            e,
             (core, ""),
             (core, ""),
             &[("a:Te3/0/5", "b:Te3/0/1", Some("SFP-10G-LR"))],
@@ -1412,24 +1412,24 @@ mod tests {
     fn dtp_and_vlans_are_checked_from_both_ends() {
         let e = engine();
         let trunk = port(" switchport mode trunk");
-        let (_, r) = lab(&e, (X, &trunk), (X, &port(" switchport mode access")), ONE);
+        let (_, r) = lab(e, (X, &trunk), (X, &port(" switchport mode access")), ONE);
         assert!(
             has(&r.findings, "a Twe1/0/1 trunks, b Twe1/0/1 does not"),
             "{r:?}"
         );
         // dynamic auto, the default, trunks with a trunk that negotiates
-        let (built, r) = lab(&e, (X, &trunk), (X, ""), ONE);
+        let (built, r) = lab(e, (X, &trunk), (X, ""), ONE);
         assert!(r.findings.is_empty(), "{r:?}");
         assert!(built[1].session.device.links["TwentyFiveGigE1/0/1"].trunk);
         let (_, r) = lab(
-            &e,
+            e,
             (X, &port(" switchport mode trunk\n switchport nonegotiate")),
             (X, ""),
             ONE,
         );
         assert!(has(&r.findings, "trunks, b Twe1/0/1 does not"), "{r:?}");
         let (_, r) = lab(
-            &e,
+            e,
             (
                 X,
                 &port(" switchport mode trunk\n switchport trunk native vlan 10"),
@@ -1439,7 +1439,7 @@ mod tests {
         );
         assert!(has(&r.findings, "native VLAN 10 against 1"), "{r:?}");
         let (_, r) = lab(
-            &e,
+            e,
             (
                 X,
                 &format!(
@@ -1452,7 +1452,7 @@ mod tests {
         );
         assert!(has(&r.notes, "VLANs 20 allowed at b only"), "{r:?}");
         let (_, r) = lab(
-            &e,
+            e,
             (
                 X,
                 &port(" switchport mode access\n switchport access vlan 10"),
@@ -1478,7 +1478,7 @@ mod tests {
                 "interface range TwentyFiveGigE1/0/1 - 2\n switchport mode trunk\n channel-group {n} mode {mode}\n"
             )
         };
-        let (built, r) = lab(&e, (X, &ch(1, "active")), (X, &ch(1, "passive")), two);
+        let (built, r) = lab(e, (X, &ch(1, "active")), (X, &ch(1, "passive")), two);
         assert!(r.findings.is_empty(), "{r:?}");
         let summary = crate::show::etherchannel_summary(&built[1].session.device);
         // the table's row, then the blank line that closes it
@@ -1486,7 +1486,7 @@ mod tests {
             summary[summary.len() - 2],
             "1      Po1(SU)         LACP        Twe1/0/1(P)     Twe1/0/2(P)     "
         );
-        let (built, r) = lab(&e, (X, &ch(1, "passive")), (X, &ch(1, "passive")), two);
+        let (built, r) = lab(e, (X, &ch(1, "passive")), (X, &ch(1, "passive")), two);
         assert!(
             has(&r.findings, "the channel does not form, both ends passive"),
             "{r:?}"
@@ -1497,7 +1497,7 @@ mod tests {
             // IOS XE suspends a member with no LACP partner (the lab C9300, 17.6.4)
             "1      Po1(SD)         LACP        Twe1/0/1(s)     Twe1/0/2(s)     "
         );
-        let (built, r) = lab(&e, (X, &ch(1, "on")), (X, &ch(1, "active")), two);
+        let (built, r) = lab(e, (X, &ch(1, "on")), (X, &ch(1, "active")), two);
         assert!(
             has(&r.findings, "mode on (on) against mode active (LACP)"),
             "{r:?}"
@@ -1505,7 +1505,7 @@ mod tests {
         assert!(built[0].session.device.links["TwentyFiveGigE1/0/1"].bundled);
         assert!(!built[1].session.device.links["TwentyFiveGigE1/0/1"].bundled);
         let (_, r) = lab(
-            &e,
+            e,
             (X, &ch(1, "active")),
             (X, &port(" switchport mode trunk")),
             &two[..1],
@@ -1515,7 +1515,7 @@ mod tests {
             "{r:?}"
         );
         let split = "interface TwentyFiveGigE1/0/1\n switchport mode trunk\n channel-group 1 mode active\ninterface TwentyFiveGigE1/0/2\n switchport mode trunk\n channel-group 2 mode active\n";
-        let (_, r) = lab(&e, (X, &ch(1, "active")), (X, split), two);
+        let (_, r) = lab(e, (X, &ch(1, "active")), (X, split), two);
         assert!(
             has(&r.findings, "a Po1: its members reach b Po1 and b Po2"),
             "{r:?}"
@@ -1526,7 +1526,7 @@ mod tests {
     fn layer_3_and_spanning_tree_are_checked_from_both_ends() {
         let e = engine();
         let routed = |ip: &str| port(&format!(" no switchport\n ip address {ip} 255.255.255.252"));
-        let (_, r) = lab(&e, (X, &routed("10.0.0.1")), (X, ""), ONE);
+        let (_, r) = lab(e, (X, &routed("10.0.0.1")), (X, ""), ONE);
         assert!(
             has(
                 &r.findings,
@@ -1534,13 +1534,13 @@ mod tests {
             ),
             "{r:?}"
         );
-        let (_, r) = lab(&e, (X, &routed("10.0.0.1")), (X, &routed("10.0.0.2")), ONE);
+        let (_, r) = lab(e, (X, &routed("10.0.0.1")), (X, &routed("10.0.0.2")), ONE);
         assert!(r.findings.is_empty(), "{r:?}");
-        let (_, r) = lab(&e, (X, &routed("10.0.0.1")), (X, &routed("10.0.0.5")), ONE);
+        let (_, r) = lab(e, (X, &routed("10.0.0.1")), (X, &routed("10.0.0.5")), ONE);
         assert!(has(&r.findings, "different subnets"), "{r:?}");
         let trunk = port(" switchport mode trunk");
         let (_, r) = lab(
-            &e,
+            e,
             (
                 X,
                 &port(" switchport mode trunk\n spanning-tree bpduguard enable"),
@@ -1550,7 +1550,7 @@ mod tests {
         );
         assert!(has(&r.findings, "BPDU guard on a Twe1/0/1"), "{r:?}");
         let (_, r) = lab(
-            &e,
+            e,
             (
                 X,
                 &format!(
@@ -1563,7 +1563,7 @@ mod tests {
         );
         assert!(has(&r.findings, "BPDU guard on a Twe1/0/1"), "{r:?}");
         let (_, r) = lab(
-            &e,
+            e,
             (
                 X,
                 &port(" switchport mode trunk\n spanning-tree portfast trunk"),
@@ -1582,7 +1582,7 @@ mod tests {
         let e = engine();
         let trunk = port(" switchport mode trunk");
         let (_, r) = lab(
-            &e,
+            e,
             (X, &format!("system mtu 9198\n{trunk}")),
             (X, &trunk),
             ONE,
@@ -1596,7 +1596,7 @@ mod tests {
             "{r:?}"
         );
         let (_, r) = lab(
-            &e,
+            e,
             (X, &format!("vtp mode transparent\n{trunk}")),
             (X, &trunk),
             ONE,
@@ -1612,7 +1612,7 @@ mod tests {
             port(" switchport mode trunk\n switchport trunk native vlan 10")
         );
         let (mut built, _) = lab(
-            &e,
+            e,
             (X, &a),
             (
                 X,
@@ -1708,7 +1708,7 @@ mod tests {
         // c9300 17.15 capture 3's Gi1/0/4 (C9300-24T) on its ES1A's GLC-T (C9200L-24T-4G), which the DS1A's
         // status shows `a-full a-1000 10/100/1000BaseTX`
         let (built, r) = lab(
-            &e,
+            e,
             ("C9300-24T", ""),
             ("C9200L-24T-4G", ""),
             &[("a:Gi1/0/4", "b:Gi1/1/1", Some("GLC-T"))],
@@ -1728,7 +1728,7 @@ mod tests {
         assert!(row(&built[1], "Gi1/1/1").ends_with("a-1000 10/100/1000BaseTX SFP"));
         // a Multigigabit port on a copper SFP runs the SFP's speed
         let (built, _) = lab(
-            &e,
+            e,
             ("C9300-24UX", ""),
             ("C9200L-24T-4G", ""),
             &[("a:Te1/0/1", "b:Gi1/1/1", Some("GLC-T"))],
@@ -1737,7 +1737,7 @@ mod tests {
         assert_eq!((link.optic, link.speed), (None, Some(1000)));
         // two RJ-45 ports hold no SFP between them
         let (_, r) = lab(
-            &e,
+            e,
             ("C9300-24T", ""),
             ("C9300-24T", ""),
             &[("a:Gi1/0/5", "b:Gi1/0/5", Some("GLC-T"))],
@@ -1752,7 +1752,7 @@ mod tests {
     fn each_port_takes_the_medium_its_hardware_gives() {
         let e = engine();
         let link =
-            |a: (&str, &str), cables: &[(&str, &str, Option<&str>)]| lab(&e, a, (X, ""), cables).1;
+            |a: (&str, &str), cables: &[(&str, &str, Option<&str>)]| lab(e, a, (X, ""), cables).1;
         // the IE-3010's SFP ports take a 100BASE-FX optic and no copper; its others are copper
         let r = link(
             ("IE-3010-16S-8PC", ""),
@@ -1794,9 +1794,9 @@ mod tests {
         let r = link(("C9300-24S", ""), &[("a:Gi0/0", "oob", None)]);
         assert!(r.findings.is_empty(), "{r:?}");
         // a supervisor's QSFP port says it takes a transceiver vswitch does not model
-        let e9400 = Engine::new(grammars::grammar("c9400", release::DEFAULT).unwrap());
+        let e9400 = Engine::shared("c9400", release::DEFAULT);
         let (_, r) = lab(
-            &e9400,
+            e9400,
             (
                 "1=C9400-LC-48S,3=C9400-SUP-1XL",
                 "interface FortyGigabitEthernet3/0/9\n enable\n",
@@ -1817,7 +1817,7 @@ mod tests {
             half: false,
         };
         let (built, r) = lab_with(
-            &e,
+            e,
             ("C9300-24UX", ""),
             (X, ""),
             &[cable("a:Te1/0/1", 7), cable("a:Te1/0/2", 2500)],
@@ -1838,11 +1838,10 @@ mod tests {
     fn a_dual_purpose_uplink_takes_copper_or_an_optic_as_its_media_type_allows() {
         // WS-C2960G-24TC-L, Gi0/21-24 (data sheet); the captured 2960s set `media-type rj45` and
         // `media-type sfp` on theirs
-        let e =
-            Engine::new(grammars::grammar("c2960", Release::parse("15.0(2)SE").unwrap()).unwrap());
+        let e = Engine::shared("c2960", Release::parse("15.0(2)SE").unwrap());
         let g = "WS-C2960G-24TC-L";
         let (built, r) = lab(
-            &e,
+            e,
             (
                 g,
                 "interface GigabitEthernet0/21\n media-type rj45\ninterface GigabitEthernet0/23\n media-type sfp\n",
@@ -1874,7 +1873,7 @@ mod tests {
         let trunk = port(" switchport mode trunk");
         // QinQ: a trunk into a dot1q-tunnel port carries every frame, tunnelled
         let (built, r) = lab(
-            &e,
+            e,
             (
                 X,
                 &port(" switchport access vlan 100\n switchport mode dot1q-tunnel"),
@@ -1888,7 +1887,7 @@ mod tests {
         // a tunnel port sends no DTP, so a dynamic port facing it stays access, and its VLAN is
         // the tunnel's outer one, which no access VLAN at the far end need match
         let (built, r) = lab(
-            &e,
+            e,
             (
                 X,
                 &port(" switchport access vlan 100\n switchport mode dot1q-tunnel"),
@@ -1900,7 +1899,7 @@ mod tests {
         assert!(r.findings.is_empty(), "{r:?}");
         // a private VLAN host port never trunks
         let (_, r) = lab(
-            &e,
+            e,
             (X, &port(" switchport mode private-vlan host")),
             (X, &trunk),
             ONE,
@@ -1911,7 +1910,7 @@ mod tests {
         );
         // nor does a dynamic port facing a routed one, which sends no DTP
         let (built, _) = lab(
-            &e,
+            e,
             (X, &port(" switchport mode dynamic desirable")),
             (
                 X,
@@ -1927,7 +1926,7 @@ mod tests {
             )
         };
         let (built, r) = lab(
-            &e,
+            e,
             (X, &po(" switchport trunk native vlan 20\n")),
             (X, &po("")),
             ONE,
@@ -1942,7 +1941,7 @@ mod tests {
         let trunk = port(" switchport mode trunk");
         // plain PortFast acts only while the port does not trunk: no BPDU guard by default
         let (_, r) = lab(
-            &e,
+            e,
             (
                 X,
                 &format!(
@@ -1956,7 +1955,7 @@ mod tests {
         assert!(r.findings.is_empty() && !has(&r.notes, "PortFast"), "{r:?}");
         // `native vlan tag` names no native VLAN
         let (_, r) = lab(
-            &e,
+            e,
             (
                 X,
                 &port(
@@ -1972,7 +1971,7 @@ mod tests {
         assert!(r.findings.is_empty(), "{r:?}");
         // one address at both ends
         let routed = port(" no switchport\n ip address 10.0.0.1 255.255.255.252");
-        let (_, r) = lab(&e, (X, &routed), (X, &routed), ONE);
+        let (_, r) = lab(e, (X, &routed), (X, &routed), ONE);
         assert!(has(&r.findings, "both ends have address 10.0.0.1"), "{r:?}");
     }
 
@@ -1981,11 +1980,11 @@ mod tests {
         let e = engine();
         // VTP advertisements cross trunks only
         let access = port(" switchport mode access");
-        let (_, r) = lab(&e, (X, &access), (X, &access), ONE);
+        let (_, r) = lab(e, (X, &access), (X, &access), ONE);
         assert!(!has(&r.notes, "VTP"), "{r:?}");
         // a cable between two ports of one switch joins no two switches
         let (_, r) = lab(
-            &e,
+            e,
             (
                 X,
                 "interface range TwentyFiveGigE1/0/1 - 2\n switchport mode trunk\n",
@@ -1995,11 +1994,10 @@ mod tests {
         );
         assert!(r.notes.is_empty(), "{r:?}");
         // a 2960-X's Gigabit links run its jumbo MTU; `system mtu` is its 10/100 ports'
-        let x =
-            Engine::new(grammars::grammar("c2960x", Release::parse("15.2(7)E").unwrap()).unwrap());
+        let x = Engine::shared("c2960x", Release::parse("15.2(7)E").unwrap());
         let gi = "interface GigabitEthernet1/0/1\n switchport mode trunk\n";
         let (_, r) = lab(
-            &x,
+            x,
             ("WS-C2960X-24PS-L", &format!("system mtu jumbo 9000\n{gi}")),
             ("WS-C2960X-24PS-L", &format!("system mtu 1600\n{gi}")),
             &[("a:Gi1/0/1", "b:Gi1/0/1", None)],

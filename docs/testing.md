@@ -37,7 +37,6 @@ A build reads captures from the folder `VSWITCH_CAPTURES` names, else from `../v
 |---|---|
 | default | a test still running after 60 s is re-reported every 60 s and stopped after 5 periods, 300 s |
 | default, `corpus::tests::` | the corpus's own checks, which rebuild it from the captures, stop after 10 periods of 120 s, 20 minutes |
-| `ci` | every test runs and every failure is reported; a test is named after 15 s and stopped after 20 periods, 300 s; each test's time is kept in `target/nextest/ci/junit.xml` |
 
 ## Extractor tests
 
@@ -51,7 +50,7 @@ A build reads captures from the folder `VSWITCH_CAPTURES` names, else from `../v
 
 ## CI
 
-GitHub Actions runs the dependency, format, lint and test checks on a hosted Ubuntu runner with Rust 1.98.1. It sets `VSWITCH_CAPTURES` to a location without captures and runs the public host test suite with the lockfile and the `ci-test` profile.
+GitHub Actions runs the dependency, format, lint and test checks on a hosted Ubuntu runner with Rust 1.98.1. It sets `VSWITCH_CAPTURES` to a location without captures and runs the public host test suite with the lockfile and the `ci-test` profile. The crate registry and `target` are cached as on the forge.
 
 `.gitea/workflows/ci.yml` runs on the forge's shared runner, which has capacity 1, Linux labels only and 4 CPUs a job.
 
@@ -70,17 +69,18 @@ The job stops at 60 minutes. Each step carries its own limit, and the checks tha
 | checkout, full history | 5 min | every run |
 | line endings: files listed, none stored with CRLF | 2 min | every run |
 | attribution: no co-author or generated-with trailer on any ref, no `refs/original/` or backup ref; commits are counted first and the matcher must find a trailer written to test it | 2 min | push and by hand |
-| toolchain and tools: the runner image (`heidrickla/forge-runner-image`) carries Rust 1.98.1, cargo-deny 0.20.2 and cargo-nextest 0.9.146, and the step fails when the image holds other versions; nothing is downloaded | 5 min | every run |
-| the crate registry and `target`, restored and saved by `actions/cache` under a key of the toolchain and `Cargo.lock` (rust-cache hashes the absolute target path into its cache version, and the runner's workspace path changes every run) | 10 min | every run |
+| toolchain and tools: the runner image (`heidrickla/forge-runner-image`) carries Rust 1.98.1 and cargo-deny 0.20.2, and the step fails when the image holds other versions; nothing is downloaded | 5 min | every run |
+| the crate registry and `target`, restored and saved by `actions/cache` under a key of the toolchain, `Cargo.lock` and `Cargo.toml` (rust-cache hashes the absolute target path into its cache version, and the runner's workspace path changes every run) | 10 min | every run |
 | `cargo deny check` | 10 min | every run |
 | `cargo fmt --check` | 5 min | push and by hand |
 | `cargo clippy --locked --all-targets -- -D warnings` | 20 min | push and by hand |
-| `cargo nextest run --locked --cargo-profile ci-test --profile ci` | 40 min | push and by hand |
-| upload of `test.log` and `target/nextest/ci/junit.xml` as `test-results`, kept 14 days | 5 min | push and by hand, whatever the test result |
+| `cargo test --locked --profile ci-test --no-fail-fast` | 15 min | push and by hand |
+| upload of `test.log` as `test-results`, kept 14 days | 5 min | push and by hand, whatever the test result |
 
 - The weekly run covers line endings, the toolchain, the pinned tools and `cargo deny check`, since advisories move while `Cargo.lock` does not.
-- The test step prints the count of tests run, which must be at least 488, and the 15 slowest tests.
-- `ci-test` builds the crate at opt-level 1 with line tables, which runs the suite in about 70% of the time for about 28 s more build, measured on four CPUs.
+- The test step prints the count of tests run, which must be at least 488.
+- CI runs `cargo test` and not nextest because about 480 tests read the corpus, which takes seconds in a debug build: one process reads it once, where nextest's process per test read it for each. A test still running after 60 s is named, and the step's limit ends a hang.
+- `ci-test` builds the dependencies at opt-level 3, since the corpus is decompressed, parsed and searched by them, and the crate at opt-level 1, with line tables.
 - Builds use `CARGO_INCREMENTAL=0`.
 - Steps run under bash with `-e` and pipefail.
 

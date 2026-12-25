@@ -208,8 +208,8 @@ mod tests {
     use super::*;
     use crate::release::Release;
 
-    fn engine() -> Engine {
-        Engine::new(crate::grammars::grammar("c9400", Release::parse("17.5").unwrap()).unwrap())
+    fn engine() -> &'static Engine {
+        Engine::shared("c9400", Release::parse("17.5").unwrap())
     }
 
     #[test]
@@ -227,7 +227,7 @@ interface GigabitEthernet1/0/5
 !
 end
 ";
-        let (lines, captures) = classify(&e, stack, config);
+        let (lines, captures) = classify(e, stack, config);
         assert_eq!(captures.len(), 2);
         let ev = |l: &str| lines.iter().find(|x| x.line == l).unwrap().evidence;
         // the books do not carry `service call-home`; the cores held it
@@ -250,7 +250,7 @@ end
         let e = engine();
         let stack = crate::platform::parse_stack("1=C9400-LC-48T,3=C9400-SUP-1XL").unwrap();
         let config = "ip route 10.9.9.0 255.255.255.0 10.0.0.1\ninterface GigabitEthernet1/0/5\n spanning-tree bpduguard disable\n speed 100\n duplex half\n!\nend\n";
-        let (lines, _) = classify(&e, stack, config);
+        let (lines, _) = classify(e, stack, config);
         let ev = |l: &str| lines.iter().find(|x| x.line == l).unwrap().evidence;
         // the cores route other prefixes
         assert_eq!(
@@ -276,7 +276,7 @@ vrf definition Mgmt-vrf
 !
 end
 ";
-        let (lines, _) = classify(&e, stack, config);
+        let (lines, _) = classify(e, stack, config);
         assert_eq!(
             script(&lines),
             [
@@ -315,13 +315,10 @@ end
 
     #[test]
     fn a_banner_from_the_books_is_scripted_whole() {
-        let e = Engine::new(
-            crate::grammars::grammar("c9300", crate::release::Release::parse("17.12").unwrap())
-                .unwrap(),
-        );
+        let e = Engine::shared("c9300", crate::release::Release::parse("17.12").unwrap());
         let stack = crate::platform::parse_stack("C9300X-24Y").unwrap();
         let config = "hostname lab\nbanner motd ^C\nAuthorized only\n\nSecond line\n^C\nntp server 10.1.1.1\nend\n";
-        let (lines, _) = classify(&e, stack, config);
+        let (lines, _) = classify(e, stack, config);
         assert_eq!(
             script(&lines),
             [
@@ -339,12 +336,9 @@ end
     #[test]
     fn with_no_capture_every_line_is_the_books() {
         // 17.12: no 9300 capture holds that release
-        let e = Engine::new(
-            crate::grammars::grammar("c9300", crate::release::Release::parse("17.12").unwrap())
-                .unwrap(),
-        );
+        let e = Engine::shared("c9300", crate::release::Release::parse("17.12").unwrap());
         let stack = crate::platform::parse_stack("C9300X-24Y").unwrap();
-        let (lines, captures) = classify(&e, stack, "hostname lab\nvlan 10\n name x\nend\n");
+        let (lines, captures) = classify(e, stack, "hostname lab\nvlan 10\n name x\nend\n");
         assert!(captures.is_empty());
         assert!(lines.iter().all(|l| l.evidence == Evidence::Books));
         assert_eq!(script(&lines), ["hostname lab", "vlan 10", " name x"]);

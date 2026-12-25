@@ -4604,10 +4604,10 @@ fn pim_tunnels(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{cli, device, grammars, platform, release::Release, shell};
+    use crate::{cli, device, platform, release::Release, shell};
 
-    fn engine(book: &str, release: &str) -> cli::Engine {
-        cli::Engine::new(grammars::grammar(book, Release::parse(release).unwrap()).unwrap())
+    fn engine(book: &str, release: &str) -> &'static cli::Engine {
+        cli::Engine::shared(book, Release::parse(release).unwrap())
     }
 
     /// A switch with `lines` typed in configuration mode, back at the privileged prompt.
@@ -4661,7 +4661,7 @@ mod tests {
     #[test]
     fn a_typed_version_line_prints_once_as_the_release_the_switch_runs() {
         let e = engine("c9300", "17.15");
-        let mut s = typed(&e, "C9300-24T", &["version 17.15"]);
+        let mut s = typed(e, "C9300-24T", &["version 17.15"]);
         let versions = |run: &[String]| -> Vec<String> {
             run.iter()
                 .filter(|l| l.starts_with("version "))
@@ -4679,7 +4679,7 @@ mod tests {
     fn a_vlan_access_map_prints_whatever_the_vtp_mode_and_an_empty_vlan_configuration_never() {
         let e = engine("c9300", "17.15");
         let s = typed(
-            &e,
+            e,
             "C9300-24P",
             &[
                 "vlan access-map DROPX 10",
@@ -4712,7 +4712,7 @@ mod tests {
     #[test]
     fn show_ip_interface_brief_prints_a_name_wider_than_its_column_short() {
         let e = engine("c9300", "17.15");
-        let s = typed(&e, "C9300-24P", &[]);
+        let s = typed(e, "C9300-24P", &[]);
         let brief = ip_interface_brief(&s.device);
         let tail = |r: &str| r[r.find("unassigned").unwrap()..].to_string();
         let gi = row(&brief, "GigabitEthernet1/0/1");
@@ -4739,7 +4739,7 @@ mod tests {
     fn lines_typed_out_of_order_print_in_the_order_ios_prints_them() {
         let e = engine("c9300", "17.15");
         let mut s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "spanning-tree mode rapid-pvst",
@@ -4800,7 +4800,7 @@ mod tests {
     fn a_routing_process_prints_after_the_interfaces() {
         let e = engine("c9300", "17.15");
         let s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "hostname R",
@@ -4838,7 +4838,7 @@ mod tests {
             assert!(!e.held.has_exact("", map), "{map}");
         }
         let s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "vtp mode transparent",
@@ -4872,7 +4872,7 @@ mod tests {
     fn line_blocks_print_con_then_each_vty_range_in_order() {
         let e = engine("c9300", "17.15");
         let s = typed(
-            &e,
+            e,
             "C9300-48P",
             &[
                 "line vty 5 15",
@@ -4903,7 +4903,7 @@ mod tests {
     fn show_interfaces_switchport_reads_a_voice_keyword_and_a_pruning_list_as_ios_does() {
         let e = engine("c9300", "17.15");
         let s = typed(
-            &e,
+            e,
             "C9300-48P",
             &[
                 "interface GigabitEthernet1/0/1",
@@ -4952,7 +4952,7 @@ mod tests {
     fn tunnel_private_vlan_and_tagged_native_ports_read_as_ios_prints_them() {
         let e = engine("c9300", "17.15");
         let mut s = typed(
-            &e,
+            e,
             "C9300-48P",
             &[
                 "interface GigabitEthernet1/0/1",
@@ -5144,7 +5144,7 @@ mod tests {
     #[test]
     fn a_factory_vlan_database_prints_its_digest() {
         let e = engine("c9300", "17.6");
-        let s = vtp_switch(&e, &[]);
+        let s = vtp_switch(e, &[]);
         let status = vtp_status(&s.device);
         assert_eq!(
             status[status.len() - 2..],
@@ -5159,7 +5159,7 @@ mod tests {
     #[test]
     fn a_vtp_server_counts_a_revision_per_vlan_change_and_stamps_it() {
         let e = engine("c9300", "17.6");
-        let s = vtp_switch(&e, &["vtp domain LAB", "vlan 140", "exit"]);
+        let s = vtp_switch(e, &["vtp domain LAB", "vlan 140", "exit"]);
         let lines = vtp_status(&s.device);
         assert_eq!(
             lines[..9],
@@ -5182,7 +5182,7 @@ mod tests {
         assert_eq!(lines[lines.len() - 2..], want);
         // a password keys the digest; its repeats key the same one
         let keyed = |pw: &str| {
-            let mut p = vtp_switch(&e, &[&format!("vtp password {pw}")]);
+            let mut p = vtp_switch(e, &[&format!("vtp password {pw}")]);
             p.device.vtp.revision = 0;
             vtp_status(&p.device)
         };
@@ -5238,7 +5238,7 @@ mod tests {
                 .collect()
         };
         let mut s = typed(
-            &e,
+            e,
             "WS-C2960X-24PS-L",
             &[
                 "interface Vlan54",
@@ -5330,7 +5330,7 @@ mod tests {
         // the lab WS-C2960X-24PS-L, 15.2(7)E0a
         let e = engine("c2960x", "15.2(7)E");
         let mut s = typed(
-            &e,
+            e,
             "WS-C2960X-24PS-L",
             &[
                 "ip access-list extended LAB-EXT",
@@ -5426,7 +5426,7 @@ mod tests {
         // the lab WS-C2960X-24PS-L, 15.2(7)E0a
         let e = engine("c2960x", "15.2(7)E");
         let s = typed(
-            &e,
+            e,
             "WS-C2960X-24PS-L",
             &[
                 "class-map match-all LAB-VOICE",
@@ -5516,7 +5516,7 @@ mod tests {
             ]
         );
         let e = engine("c9300", "17.6");
-        let s = typed(&e, "C9300-24T", &[]);
+        let s = typed(e, "C9300-24T", &[]);
         assert_eq!(config_bytes(&s.device, &body), 2 + 12 + 4 + 1);
     }
 
@@ -5524,7 +5524,7 @@ mod tests {
     fn vtp_version_3_prints_a_block_per_feature_and_mode_off_its_vlans_on_one_line() {
         let e = engine("c9300", "17.6");
         let s = vtp_switch(
-            &e,
+            e,
             // a version 3 server is no primary server and takes no VLAN, so the VLANs come first
             &["vtp domain LAB", "vlan 10,20-22", "exit", "vtp version 3"],
         );
@@ -5591,7 +5591,7 @@ mod tests {
     #[test]
     fn vtp_counters_list_each_trunk_and_the_password_answers_as_measured() {
         let e = engine("c9300", "17.6");
-        let s = vtp_switch(&e, &[]);
+        let s = vtp_switch(e, &[]);
         let c = vtp_counters(&s.device);
         assert_eq!(c[0], "VTP statistics:");
         assert_eq!(c[9], "Number of V1 summary errors        : 0");
@@ -5605,9 +5605,9 @@ mod tests {
             ["The VTP password is not configured."]
         );
         // the lab C9300-24T (17.6.4) named no plain password, and a hidden one by its secret
-        let s = vtp_switch(&e, &["vtp password secret1"]);
+        let s = vtp_switch(e, &["vtp password secret1"]);
         assert_eq!(vtp_password(&s.device), ["VTP Password is configured."]);
-        let s = vtp_switch(&e, &["vtp version 3", "vtp password LABPW3 hidden"]);
+        let s = vtp_switch(e, &["vtp version 3", "vtp password LABPW3 hidden"]);
         assert_eq!(
             vtp_password(&s.device),
             ["VTP Password: 2B3CFF9F1B73F1F0A0B929AE1D8804D6"]
@@ -5618,7 +5618,7 @@ mod tests {
     fn a_c9300_at_17_6_boots_its_factory_default_and_reads_its_addresses_as_measured() {
         let e = engine("c9300", "17.6");
         let mut s = shell::Session::new(
-            &e,
+            e,
             device::Device::new(platform::parse_stack("C9300-24T").unwrap()),
         );
         s.factory_default();
@@ -5708,7 +5708,7 @@ mod tests {
         // no capture holds another release's default: a 17.15 switch starts blank
         let e = engine("c9300", "17.15");
         let mut s = shell::Session::new(
-            &e,
+            e,
             device::Device::new(platform::parse_stack("C9300-24T").unwrap()),
         );
         s.factory_default();
@@ -5720,7 +5720,7 @@ mod tests {
         // the lab WS-C2960X-24PS-L, 15.2(2)E5, uncabled with no startup configuration, 2026-10-29
         let e = engine("c2960x", "15.2(2)E");
         let mut s = shell::Session::new(
-            &e,
+            e,
             device::Device::new(platform::parse_stack("WS-C2960X-24PS-L").unwrap()),
         );
         // 2026-10-29 23:12:17 UTC, the capture's last change
@@ -5766,7 +5766,7 @@ mod tests {
         // the 15.2(7)E train's default is not captured: it starts blank
         let e = engine("c2960x", "15.2(7)E");
         let mut s = shell::Session::new(
-            &e,
+            e,
             device::Device::new(platform::parse_stack("WS-C2960X-24PS-L").unwrap()),
         );
         s.factory_default();
@@ -5786,7 +5786,7 @@ mod tests {
             "exit",
         ];
         let e = engine("c9300", "17.6");
-        let run = configuration(&typed(&e, "C9300-24T", &lines).device);
+        let run = configuration(&typed(e, "C9300-24T", &lines).device);
         let at = |l: &str| {
             run.iter()
                 .position(|x| x == l)
@@ -5797,7 +5797,7 @@ mod tests {
         assert!(at("vlan 10 ") > at("vlan filter DROPX vlan-list 10"));
         // other releases keep it among the global lines, before the access maps
         let e = engine("c9300", "17.15");
-        let run = configuration(&typed(&e, "C9300-24T", &lines).device);
+        let run = configuration(&typed(e, "C9300-24T", &lines).device);
         let at = |l: &str| run.iter().position(|x| x == l).unwrap();
         assert!(at("vlan filter DROPX vlan-list 10") < at("vlan access-map DROPX 10"));
     }
@@ -5806,7 +5806,7 @@ mod tests {
     fn the_configuration_size_counts_one_past_its_lines() {
         let e = engine("c9300", "17.6");
         let mut s = typed(
-            &e,
+            e,
             "C9300-24T",
             &["interface Vlan1", "ip address dhcp", "shutdown"],
         );
@@ -5833,7 +5833,7 @@ mod tests {
             "ip address 10.1.1.1 255.255.255.0",
         ];
         // typed at the console (the lab C9300, 17.6.4: Vlan10 `manual` with no lease, Lo0 `manual`)
-        let s = typed(&e, "C9300-24T", &lines);
+        let s = typed(e, "C9300-24T", &lines);
         let brief = ip_interface_brief(&s.device);
         assert!(
             row(&brief, "Vlan10").starts_with("Vlan10                 unassigned      YES manual "),
@@ -5844,7 +5844,7 @@ mod tests {
         );
         // a configuration loaded
         let (loaded, _) = crate::check::type_config(
-            &e,
+            e,
             crate::platform::parse_stack("C9300-24T").unwrap(),
             &format!("{}\n", lines.join("\n")),
         );
@@ -5862,7 +5862,7 @@ mod tests {
     fn an_access_port_whose_vlan_is_deleted_is_never_inactive() {
         let e = engine("c9300", "17.15");
         let s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "vtp mode transparent",
@@ -5903,7 +5903,7 @@ mod tests {
     fn ios_xe_suspends_an_lacp_member_it_cannot_bundle_and_its_port_channel_has_no_vlan() {
         let e = engine("c9300", "17.15");
         let mut s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "interface GigabitEthernet1/0/1",
@@ -5983,7 +5983,7 @@ mod tests {
     fn an_etherchannel_row_on_ios_xe_pads_each_member_and_wraps_two_a_line() {
         let e = engine("c9300", "17.15");
         let s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "interface range GigabitEthernet1/0/1 - 3",
@@ -6039,7 +6039,7 @@ mod tests {
         // the lab WS-C2960X-24PS-L, 15.2(7)E0a: Po1 a trunk, its LACP members with no cable
         let e = engine("c2960x", "15.2(7)E");
         let mut s = typed(
-            &e,
+            e,
             "WS-C2960X-24PS-L",
             &[
                 "interface Port-channel1",
@@ -6109,7 +6109,7 @@ mod tests {
     #[test]
     fn an_application_hosting_port_runs_as_an_access_port() {
         let e = engine("c9300", "17.15");
-        let s = typed(&e, "C9300-24T", &[]);
+        let s = typed(e, "C9300-24T", &[]);
         // the lab C9300 (17.6.4)
         assert!(
             row(&interfaces_status(&s.device), "Ap1/0/1")
@@ -6131,7 +6131,7 @@ mod tests {
     fn the_vtp_updater_is_the_first_vlan_interface_with_an_address_else_the_first_layer_3_one() {
         let e = engine("c9300", "17.15");
         let s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "interface Vlan10",
@@ -6147,7 +6147,7 @@ mod tests {
                     .to_string()
             )
         );
-        let s = typed(&e, "C9300-24T", &["vtp mode off"]);
+        let s = typed(e, "C9300-24T", &["vtp mode off"]);
         assert!(
             !vtp_status(&s.device)
                 .iter()
@@ -6159,7 +6159,7 @@ mod tests {
     fn one_port_s_switchport_block_prints_alone() {
         let e = engine("c9300", "17.15");
         let mut s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "interface GigabitEthernet1/0/1",
@@ -6211,7 +6211,7 @@ mod tests {
     fn ios_xe_pads_the_trunk_table_header() {
         let e = engine("c9300", "17.15");
         let mut s = typed(
-            &e,
+            e,
             "C9300-24T",
             &["interface GigabitEthernet1/0/1", "switchport mode trunk"],
         );
@@ -6227,7 +6227,7 @@ mod tests {
     fn a_bundled_member_s_operational_mode_names_its_port_channel() {
         let e = engine("c9300", "17.15");
         let mut s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "interface range GigabitEthernet1/0/1 - 2",
@@ -6295,7 +6295,7 @@ mod tests {
     #[test]
     fn a_third_party_transceiver_is_err_disabled_until_the_switch_allows_it() {
         let e = engine("c9300", "17.6");
-        let mut s = with_third_party_sfp(&e, &[]);
+        let mut s = with_third_party_sfp(e, &[]);
         s.type_line("enable");
         let status = s.type_line("show interfaces status").0;
         assert_eq!(
@@ -6308,7 +6308,7 @@ mod tests {
             "service unsupported-transceiver",
             "no errdisable detect cause gbic-invalid",
         ] {
-            let mut s = with_third_party_sfp(&e, &[allow]);
+            let mut s = with_third_party_sfp(e, &[allow]);
             s.type_line("enable");
             let status = s.type_line("show interfaces status").0;
             assert!(row(&status, "Gi1/1/1").contains(" notconnect "), "{allow}");
@@ -6318,7 +6318,7 @@ mod tests {
             );
         }
         // a Cisco optic in the same port is never checked
-        let mut s = with_third_party_sfp(&e, &[]);
+        let mut s = with_third_party_sfp(e, &[]);
         s.device
             .transceivers
             .get_mut("GigabitEthernet1/1/1")
@@ -6337,7 +6337,7 @@ mod tests {
     fn a_replayed_configuration_prints_its_own_layout_and_keeps_it_around_added_lines() {
         let e = engine("c9300", "17.6");
         let mut s = shell::Session::new(
-            &e,
+            e,
             device::Device::new(platform::parse_stack("C9300-24T").unwrap()),
         );
         crate::check::type_into(&mut s, PRINTED);
@@ -6388,7 +6388,7 @@ mod tests {
         // lines, where vswitch computes it after the MAC list before them
         let e = engine("c2960", "15.0(2)SE");
         let mut s = shell::Session::new(
-            &e,
+            e,
             device::Device::new(platform::parse_stack("WS-C2960G-8TC-L").unwrap()),
         );
         let body = [
@@ -6421,7 +6421,7 @@ mod tests {
     #[test]
     fn at_17_6_the_last_change_is_named_and_counted() {
         let e = engine("c9300", "17.6");
-        let mut s = typed(&e, "C9300-24T", &["hostname Lab"]);
+        let mut s = typed(e, "C9300-24T", &["hostname Lab"]);
         // 2026-03-05 12:34:56 UTC
         s.device.last_change = Some(1_772_714_096);
         let run = running_config(&s.device);
@@ -6444,7 +6444,7 @@ mod tests {
         assert_eq!(s.device.last_change, Some(1_772_714_160));
         // 17.15 prints no such line
         let e = engine("c9300", "17.15");
-        let mut s = typed(&e, "C9300-24T", &["hostname Lab"]);
+        let mut s = typed(e, "C9300-24T", &["hostname Lab"]);
         s.device.last_change = Some(1_772_714_096);
         assert_eq!(configuration(&s.device)[1], "version 17.15");
     }
@@ -6453,7 +6453,7 @@ mod tests {
     fn a_replayed_last_change_keeps_its_user_until_a_line_is_typed() {
         let e = engine("c9300", "17.6");
         let stack = platform::parse_stack("C9300-24T").unwrap();
-        let mut s = shell::Session::new(&e, device::Device::new(stack));
+        let mut s = shell::Session::new(e, device::Device::new(stack));
         let config = "!\n! Last configuration change at 12:34:56 UTC Thu Mar 5 2026 by admin\n!\nversion 17.6\nhostname Lab\n!\nend\n";
         crate::check::type_into(&mut s, config);
         s.type_line("end");
@@ -6477,7 +6477,7 @@ mod tests {
         // `vlan 151` with ` state suspend`, listed `suspended`
         let e = engine("c9300", "17.6");
         let mut s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "vtp mode transparent",
@@ -6532,7 +6532,7 @@ mod tests {
         // printed by its short name
         let e = engine("c9300", "17.6");
         let mut s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "vtp mode transparent",
@@ -6587,7 +6587,7 @@ mod tests {
         // sequence; `show access-lists` adds the IPv6 lists, then the MAC lists
         let e = engine("c9300", "17.6");
         let mut s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "ip access-list standard S1",
@@ -6704,7 +6704,7 @@ mod tests {
         // lines, run nowhere; Tunnel0 up and down with its destination unreachable, after the
         // port-channels; Bluetooth0/4 made by typing it
         let e = engine("c9300", "17.6");
-        let mut s = typed(&e, "C9300-24T", &[]);
+        let mut s = typed(e, "C9300-24T", &[]);
         assert_eq!(
             s.type_line("show running-config interface Bluetooth0/4").0,
             [
@@ -6774,7 +6774,7 @@ mod tests {
         // each line the lab C9300-24T (17.6.4) took and printed, which the books' lines refused
         let e = engine("c9300", "17.6");
         let mut s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "aaa new-model",
@@ -6929,7 +6929,7 @@ mod tests {
         // kept under the IPv4 family, a route map after `ipv6 router ospf` at the top level
         let e = engine("c9300", "17.6");
         let s = typed(
-            &e,
+            e,
             "C9300-24T",
             &[
                 "fhrp version vrrp v3",
@@ -7028,7 +7028,7 @@ mod tests {
         // `udld enable`, `match cos  5 ` and its own order of top-level items
         let e = engine("c9300", "17.6");
         let mut s = shell::Session::new(
-            &e,
+            e,
             device::Device::new(platform::parse_stack("C9300-24T").unwrap()),
         );
         let body = [
@@ -7134,7 +7134,7 @@ mod tests {
     fn a_switch_running_no_spanning_tree_instance_says_so_as_the_lab_c9200l_did() {
         // the lab C9200L-48T-4G, 17.6.4, no port up
         let e = engine("c9200", "17.6");
-        let mut s = typed(&e, "C9200L-48T-4G", &[]);
+        let mut s = typed(e, "C9200L-48T-4G", &[]);
         let none = ["", "No spanning tree instance exists.", ""];
         for l in [
             "show spanning-tree",
@@ -7165,7 +7165,7 @@ mod tests {
                 "{l}"
             );
         }
-        let mut s = typed(&e, "C9200L-48T-4G", &["spanning-tree mode mst"]);
+        let mut s = typed(e, "C9200L-48T-4G", &["spanning-tree mode mst"]);
         assert_eq!(
             s.type_line("show spanning-tree mst").0,
             ["", "No mst information available.", ""]
@@ -7192,12 +7192,12 @@ mod tests {
             "Recommend to change STP mode only during maintenance window",
         ];
         let e = engine("c9200", "17.6");
-        let mut s = typed(&e, "C9200L-48T-4G", &[]);
+        let mut s = typed(e, "C9200L-48T-4G", &[]);
         s.type_line("configure terminal");
         assert_eq!(s.type_line("spanning-tree mode mst").0, warning);
         assert!(s.type_line("spanning-tree mode mst").0.is_empty());
         let e = engine("c9300", "17.6");
-        let mut s = typed(&e, "C9300-24T", &[]);
+        let mut s = typed(e, "C9300-24T", &[]);
         s.type_line("configure terminal");
         assert!(s.type_line("spanning-tree mode mst").0.is_empty());
     }
@@ -7207,7 +7207,7 @@ mod tests {
         // the lab C9200L-48T-4G, 17.6.4
         let e = engine("c9200", "17.6");
         let mut s = typed(
-            &e,
+            e,
             "C9200L-48T-4G",
             &[
                 "spanning-tree vlan 10 priority 4096",
@@ -7248,7 +7248,7 @@ mod tests {
         // the lab C9200L-48T-4G and C9300-24T, 17.6.4
         let e = engine("c9200", "17.6");
         let s = typed(
-            &e,
+            e,
             "C9200L-48T-4G",
             &[
                 "spanning-tree mode mst",
@@ -7281,7 +7281,7 @@ mod tests {
     fn show_pending_prints_the_mst_region_as_edited() {
         // the lab C9200L-48T-4G, 17.6.4
         let e = engine("c9200", "17.6");
-        let mut s = typed(&e, "C9200L-48T-4G", &["spanning-tree mode mst"]);
+        let mut s = typed(e, "C9200L-48T-4G", &["spanning-tree mode mst"]);
         for l in [
             "configure terminal",
             "spanning-tree mst configuration",
@@ -7308,7 +7308,7 @@ mod tests {
     fn a_vtp_version_already_run_stores_no_line_and_a_version_or_pruning_change_counts() {
         // the lab C9200L-48T-4G, 17.6.4
         let e = engine("c9200", "17.6");
-        let mut s = typed(&e, "C9200L-48T-4G", &[]);
+        let mut s = typed(e, "C9200L-48T-4G", &[]);
         s.type_line("configure terminal");
         assert_eq!(
             s.type_line("vtp version 1"),
@@ -7367,7 +7367,7 @@ mod tests {
     fn a_c9200l_at_vtp_version_3_holds_1024_vlans() {
         // the lab C9200L-48T-4G, 17.6.4
         let e = engine("c9200", "17.6");
-        let s = typed(&e, "C9200L-48T-4G", &["vtp version 3"]);
+        let s = typed(e, "C9200L-48T-4G", &["vtp version 3"]);
         let status = vtp_status(&s.device);
         assert!(
             status
@@ -7381,12 +7381,12 @@ mod tests {
     fn show_mac_address_table_aging_time_gives_the_global_time() {
         // the lab C9200L-48T-4G, 17.6.4
         let e = engine("c9200", "17.6");
-        let mut s = typed(&e, "C9200L-48T-4G", &[]);
+        let mut s = typed(e, "C9200L-48T-4G", &[]);
         assert_eq!(
             s.type_line("show mac address-table aging-time").0[0],
             "Global Aging Time:  300"
         );
-        let mut s = typed(&e, "C9200L-48T-4G", &["mac address-table aging-time 120"]);
+        let mut s = typed(e, "C9200L-48T-4G", &["mac address-table aging-time 120"]);
         assert_eq!(
             s.type_line("show mac address-table aging-time").0,
             [
@@ -7402,7 +7402,7 @@ mod tests {
         // the lab C9200L-48T-4G, 17.6.4
         let e = engine("c9200", "17.6");
         let mut s = typed(
-            &e,
+            e,
             "C9200L-48T-4G",
             &["switch 2 provision c9200l-48t-4g", "no switch 2 provision"],
         );
@@ -7428,7 +7428,7 @@ mod tests {
             )
         );
         let e = engine("c9300", "17.6");
-        let mut s = typed(&e, "C9300-24T", &[]);
+        let mut s = typed(e, "C9300-24T", &[]);
         assert!(s.type_line("show switch").0[0].starts_with("% vswitch has no output model"));
     }
 
@@ -7437,7 +7437,7 @@ mod tests {
         // the lab C9200L-48T-4G, 17.6.4: Vlan20
         let e = engine("c9200", "17.6");
         let mut s = typed(
-            &e,
+            e,
             "C9200L-48T-4G",
             &[
                 "interface Vlan20",
@@ -7474,7 +7474,7 @@ mod tests {
         // the lab C9200L-48T-4G, 17.6.4: VLAN 30 suspended, two ports in it
         let e = engine("c9200", "17.6");
         let mut s = typed(
-            &e,
+            e,
             "C9200L-48T-4G",
             &[
                 "vlan 30",

@@ -1067,10 +1067,10 @@ pub fn interact(s: &mut Session<'_>) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::cli::Engine;
-    use crate::{device, grammars, platform, release};
+    use crate::{device, platform, release};
 
-    fn engine() -> Engine {
-        Engine::new(grammars::grammar("c9300", release::DEFAULT).unwrap())
+    fn engine() -> &'static Engine {
+        Engine::shared("c9300", release::DEFAULT)
     }
 
     fn session(e: &Engine) -> Session<'_> {
@@ -1098,7 +1098,7 @@ mod tests {
     #[test]
     fn ctrl_c_at_copy_s_question_saves_nothing() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         s.type_line("copy running-config startup-config");
         assert!(
             s.prompt().contains("Destination filename"),
@@ -1129,7 +1129,7 @@ mod tests {
     #[test]
     fn esc_f_and_esc_b_move_by_word_over_punctuation() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "show spanning-tree vlan_10");
         // Esc B steps back over each run of letters and digits, punctuation separating them
@@ -1148,7 +1148,7 @@ mod tests {
     #[test]
     fn esc_d_deletes_the_next_word_onto_the_ring() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "show interfaces status");
         ed.key(ctrl('a'), &s);
@@ -1166,7 +1166,7 @@ mod tests {
     #[test]
     fn esc_case_capitalizes_lowercases_and_uppercases() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "show interfaces");
         ed.cursor = 0;
@@ -1187,7 +1187,7 @@ mod tests {
     #[test]
     fn ctrl_t_transposes_characters() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "shwo");
         assert_eq!(ed.key(ctrl('t'), &s), Effect::Redraw);
@@ -1207,7 +1207,7 @@ mod tests {
     #[test]
     fn consecutive_word_kills_join_one_ring_entry() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "show version");
         ed.key(ctrl('w'), &s);
@@ -1221,7 +1221,7 @@ mod tests {
     #[test]
     fn esc_y_rotates_through_the_ring() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "one two three");
         ed.key(ctrl('w'), &s); // kill "three"
@@ -1239,7 +1239,7 @@ mod tests {
     #[test]
     fn esc_y_without_a_yank_beeps() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "show version");
         assert_eq!(ed.key(alt('y'), &s), Effect::Bell);
@@ -1249,7 +1249,7 @@ mod tests {
     #[test]
     fn an_impossible_move_or_delete_beeps() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         assert_eq!(ed.key(k(KeyCode::Backspace), &s), Effect::Bell);
         assert_eq!(ed.key(k(KeyCode::Left), &s), Effect::Bell);
@@ -1263,7 +1263,7 @@ mod tests {
     #[test]
     fn ctrl_c_discards_and_ctrl_z_ends() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "show ver");
         assert_eq!(ed.key(ctrl('c'), &s), Effect::Cancel);
@@ -1286,7 +1286,7 @@ mod tests {
     #[test]
     fn ctrl_v_quotes_the_next_key() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "show ");
         ed.key(ctrl('v'), &s);
@@ -1301,7 +1301,7 @@ mod tests {
     #[test]
     fn ctrl_l_and_ctrl_r_redisplay() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "show ver");
         assert_eq!(ed.key(ctrl('l'), &s), Effect::Redisplay);
@@ -1364,7 +1364,7 @@ mod tests {
     #[test]
     fn help_pages_at_more_as_output_does() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "show ");
         let help = s.help("show ");
@@ -1424,7 +1424,7 @@ mod tests {
     #[test]
     fn altgr_types_its_character_and_ctrl_after_esc_is_ctrl() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "show running-config ");
         // `|` on a German keyboard: AltGr and <, which Windows reports as Ctrl and Alt
@@ -1447,7 +1447,7 @@ mod tests {
     #[test]
     fn pasted_lines_reach_the_history() {
         let e = engine();
-        let s = session(&e);
+        let s = session(e);
         let mut ed = Editor::default();
         feed(&mut ed, &s, "show clock");
         ed.key(k(KeyCode::Enter), &s);
@@ -1470,7 +1470,7 @@ mod tests {
     #[test]
     fn a_banner_s_text_takes_question_marks_and_control_keys_end_nothing_in_it() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         s.type_line("configure terminal");
         s.type_line("banner motd #");
         assert!(s.in_banner());
@@ -1503,7 +1503,7 @@ mod tests {
     #[test]
     fn a_piped_line_ending_in_a_question_mark_is_banner_text_while_a_banner_is_typed() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         let input = "configure terminal\nbanner motd #\nwho is this?\n#\nend\nshow running-config | include who\n";
         let mut out = Vec::new();
         plain_from(&mut s, input.as_bytes(), &mut out).unwrap();
@@ -1519,7 +1519,7 @@ mod tests {
     #[test]
     fn enter_on_a_line_known_to_crash_the_switch_warns_and_help_does_not() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         let mut out = Vec::new();
         plain_from(
             &mut s,
@@ -1544,7 +1544,7 @@ mod tests {
         // the lab C9300 (17.6.4) broke `ip ssh ?` descriptions short of `terminal width 80`
         let e = engine();
         let lines = |width: usize| {
-            let mut s = session(&e);
+            let mut s = session(e);
             let mut out = Vec::new();
             let input = format!("terminal width {width}\nshow ?\n");
             plain_from(&mut s, input.as_bytes(), &mut out).unwrap();

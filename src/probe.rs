@@ -765,7 +765,6 @@ pub fn compare(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::grammars;
 
     fn lines(text: &str) -> Vec<String> {
         text.lines().map(str::to_string).collect()
@@ -921,7 +920,7 @@ Gi0/8                        connected    trunk      a-full a-1000 10/100/1000Ba
 
     #[test]
     fn a_probe_whose_replace_did_not_finish_is_not_clean() {
-        let engine = cli::Engine::new(grammars::grammar("c9300", crate::release::DEFAULT).unwrap());
+        let engine = cli::Engine::shared("c9300", crate::release::DEFAULT);
         let stack = platform::parse_stack("C9300X-24Y").unwrap();
         let before = "!\nversion 17.15\nhostname lab1\nvtp mode transparent\n!\nend\n";
         let session = |replace: &str| {
@@ -931,7 +930,7 @@ Gi0/8                        connected    trunk      a-full a-1000 10/100/1000Ba
         };
         let report = |text: &str| {
             let (_, ex) = capture::exchanges(text).unwrap();
-            compare(&engine, stack.clone(), before, &ex)
+            compare(engine, stack.clone(), before, &ex)
         };
         let done = report(&session("Total number of passes: 1\nRollback Done\n\n"));
         assert!(done.restored && done.clean(), "{done:?}");
@@ -1163,9 +1162,9 @@ Gi0/8                        connected    trunk      a-full a-1000 10/100/1000Ba
             a[3].1.as_deref(),
             Some("% Invalid input detected at '^' marker.")
         );
-        let engine = cli::Engine::new(grammars::grammar("c9300", crate::release::DEFAULT).unwrap());
+        let engine = cli::Engine::shared("c9300", crate::release::DEFAULT);
         let r = compare(
-            &engine,
+            engine,
             platform::parse_stack("C9300X-24Y").unwrap(),
             "!\nversion 17.15\nhostname lab1\nvtp mode transparent\n!\nend\n",
             &ex,

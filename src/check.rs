@@ -339,11 +339,11 @@ mod tests {
     #[test]
     fn a_refused_line_keeps_its_caret_column_and_the_file_s_level_reads_every_line() {
         let r = crate::release::Release::parse("17.6").unwrap();
-        let e = Engine::new(crate::grammars::grammar("c9300", r).unwrap());
+        let e = Engine::shared("c9300", r);
         let stack = || crate::platform::parse_stack("C9300-24T").unwrap();
         // `avb` before the licence line is read at the level the line states
         let essentials = "avb\nlicense boot level network-essentials addon dna-essentials\nend\n";
-        let (_, typed) = type_config(&e, stack(), essentials);
+        let (_, typed) = type_config(e, stack(), essentials);
         assert_eq!(typed[0].line, "avb");
         assert_eq!(
             typed[0].error.as_deref(),
@@ -351,7 +351,7 @@ mod tests {
         );
         assert_eq!(typed[0].caret, Some(1));
         let advantage = essentials.replace("essentials", "advantage");
-        let (_, typed) = type_config(&e, stack(), &advantage);
+        let (_, typed) = type_config(e, stack(), &advantage);
         assert_eq!((typed[0].error.as_ref(), typed[0].caret), (None, None));
     }
 }

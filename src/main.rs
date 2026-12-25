@@ -2190,16 +2190,19 @@ mod tests {
         shell::Session::new(engine, device::Device::new(stack(&[]).unwrap().0))
     }
 
-    fn engine() -> cli::Engine {
-        cli::Engine::new(
-            serde_json::from_str(&grammars::text("c9300", release::DEFAULT).unwrap()).unwrap(),
-        )
+    fn engine() -> &'static cli::Engine {
+        static BUILT: std::sync::OnceLock<cli::Engine> = std::sync::OnceLock::new();
+        BUILT.get_or_init(|| {
+            cli::Engine::new(
+                serde_json::from_str(&grammars::text("c9300", release::DEFAULT).unwrap()).unwrap(),
+            )
+        })
     }
 
     #[test]
     fn the_cluster_draft_types_in_with_nothing_refused() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         let (transcript, refused) = s.script(include_str!("../tests/example-draft.txt"));
         assert_eq!(refused, 0, "{}", transcript.join("\n"));
         let run = show::running_config(&s.device).join("\n");
@@ -2222,7 +2225,7 @@ mod tests {
     #[test]
     fn what_the_9300_sources_do_not_document_is_refused_with_the_caret_at_the_error() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         s.script("enable\nconfigure terminal\ninterface TwentyFiveGigE1/0/1");
         // interface-level portfast is documented as `spanning-tree portfast [trunk]`
         let (out, r) = s.type_line(" spanning-tree portfast edge trunk");
@@ -2493,9 +2496,9 @@ mod ie3300_tests {
         let st = platform::checked_stack("IE-3300-8T2S", Release::parse("17.6").unwrap()).unwrap();
         assert_eq!(grammars::book(st.family()), "ie3300");
         let r = grammars::resolve("17.6.4", "ie3300").unwrap();
-        let engine = cli::Engine::new(grammars::grammar("ie3300", r).unwrap());
+        let engine = cli::Engine::shared("ie3300", r);
         let typed = |script: &str| {
-            let mut s = shell::Session::new(&engine, device::Device::new(st.clone()));
+            let mut s = shell::Session::new(engine, device::Device::new(st.clone()));
             s.script(&format!("enable\nconfigure terminal\n{script}")).1
         };
         // what the IE guides and its 9300 base attest
@@ -3471,8 +3474,8 @@ mod console_tests {
     use console::{Editor, Effect};
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-    fn engine() -> cli::Engine {
-        cli::Engine::new(grammars::grammar("c9300", release::DEFAULT).unwrap())
+    fn engine() -> &'static cli::Engine {
+        cli::Engine::shared("c9300", release::DEFAULT)
     }
 
     /// `engine` with no donor answering, so the books answer where the image holds nothing.
@@ -3503,7 +3506,7 @@ mod console_tests {
         // where a real switch's answer is held, its text (the C9300 17.6 crawl)
         let real = engine();
         let h = at(
-            &real,
+            real,
             &["enable", "configure terminal", "interface Twe1/0/1"],
         )
         .help("switchport mode ");
@@ -3519,8 +3522,8 @@ mod console_tests {
 
     #[test]
     fn an_interface_is_offered_as_the_stack_s_types() {
-        for e in [books(), engine()] {
-            let s = at(&e, &["enable", "configure terminal"]);
+        for e in [&books(), engine()] {
+            let s = at(e, &["enable", "configure terminal"]);
             let h = s.help("interface ");
             let has = |w: &str| h.iter().any(|l| l.split_whitespace().next() == Some(w));
             assert!(has("TwentyFiveGigE") && has("HundredGigE") && has("Port-channel"));
@@ -3533,7 +3536,7 @@ mod console_tests {
         // the C9300 17.6 crawl's list on this stack: its 40G row gone, the 100G type added bare, the
         // logical types as held, the column as wide as the longest word
         let e = engine();
-        let h = at(&e, &["enable", "configure terminal"]).help("interface ");
+        let h = at(e, &["enable", "configure terminal"]).help("interface ");
         for row in [
             "  AppGigabitEthernet  App-hosting Gigabit Ethernet",
             "  BDI                 Bridge-Domain interface",
@@ -3554,11 +3557,11 @@ mod console_tests {
     #[test]
     fn tab_completes_a_keyword_or_an_interface_type() {
         // lab C9300-24T 17.6.4: the word as typed, the rest of the one word it begins, a space
-        for e in [books(), engine()] {
-            let s = at(&e, &["enable"]);
+        for e in [&books(), engine()] {
+            let s = at(e, &["enable"]);
             assert_eq!(s.complete("conf").as_deref(), Some("configure "));
             assert_eq!(s.complete("configure "), None);
-            let s = at(&e, &["enable", "configure terminal"]);
+            let s = at(e, &["enable", "configure terminal"]);
             assert_eq!(s.complete("s"), None, "s begins many keywords");
             assert_eq!(s.complete("host").as_deref(), Some("hostname "));
             assert_eq!(
@@ -3587,7 +3590,7 @@ mod console_tests {
     #[test]
     fn a_script_line_ending_in_a_question_mark_prints_help_and_is_not_entered() {
         let e = engine();
-        let mut s = at(&e, &[]);
+        let mut s = at(e, &[]);
         let (out, refused) = s.script("enable\nconfigure terminal\nhostname ?\nend\n");
         assert_eq!(refused, 0);
         assert!(
@@ -3615,7 +3618,7 @@ mod console_tests {
         .unwrap();
         let e = engine();
         {
-            let mut s = at(&e, &[]);
+            let mut s = at(e, &[]);
             let mut name = "lab9".to_string();
             let list = &mut lib;
             s.on_save(move |text: &str| {
@@ -3645,7 +3648,7 @@ mod console_tests {
         );
         assert!(lib.switches[0].saved_at.is_some());
         // what was kept boots to the same running configuration and VLAN database
-        let (mut booted, _, refused) = tui::boot(&e, stack(&[]).unwrap().0, &kept);
+        let (mut booted, _, refused) = tui::boot(e, stack(&[]).unwrap().0, &kept);
         assert!(refused.is_empty(), "{refused:?}");
         assert_eq!(
             show::configuration(&booted.device).join("\n") + "\n",
@@ -3664,7 +3667,7 @@ mod console_tests {
         // VTP information to be saved in the running configuration
         let e = engine();
         let mut s = at(
-            &e,
+            e,
             &[
                 "enable",
                 "configure terminal",
@@ -3699,7 +3702,7 @@ mod console_tests {
     #[test]
     fn copy_running_config_asks_for_the_destination_first() {
         let e = engine();
-        let mut s = at(&e, &["enable", "configure terminal", "vlan 20", "end"]);
+        let mut s = at(e, &["enable", "configure terminal", "vlan 20", "end"]);
         let (out, _) = s.type_line("copy running-config startup-config");
         assert!(out.is_empty());
         assert_eq!(s.prompt(), "Destination filename [startup-config]? ");
@@ -3754,7 +3757,7 @@ mod console_tests {
     #[test]
     fn the_line_editor_completes_helps_and_recalls() {
         let e = engine();
-        let s = at(&e, &["enable"]);
+        let s = at(e, &["enable"]);
         let mut ed = Editor::default();
         typed(&mut ed, &s, "conf");
         assert_eq!(ed.key(key(KeyCode::Tab), &s), Effect::Redraw);
@@ -3860,14 +3863,14 @@ mod show_tests {
         s
     }
 
-    fn engine() -> cli::Engine {
-        cli::Engine::new(grammars::grammar("c9300", release::DEFAULT).unwrap())
+    fn engine() -> &'static cli::Engine {
+        cli::Engine::shared("c9300", release::DEFAULT)
     }
 
     #[test]
     fn show_interfaces_switchport_gives_a_trunk_as_the_command_reference_does() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         for l in [
             "configure terminal",
             "interface Twe1/0/2",
@@ -3937,10 +3940,8 @@ mod show_tests {
     fn show_power_inline_lists_each_poe_member_and_port() {
         let e = engine();
         let shown = |spec: &str, lines: &[&str]| {
-            let mut s = shell::Session::new(
-                &e,
-                device::Device::new(platform::parse_stack(spec).unwrap()),
-            );
+            let mut s =
+                shell::Session::new(e, device::Device::new(platform::parse_stack(spec).unwrap()));
             for l in ["enable", "configure terminal"]
                 .iter()
                 .chain(lines)
@@ -4018,10 +4019,9 @@ mod show_tests {
         );
         assert!(uxm.iter().any(|l| l.starts_with("Te1/0/37 ")));
         // a 9400 card's budget is the chassis's: its ports, no module row
-        let e4 =
-            cli::Engine::new(grammars::grammar("c9400", Release::parse("17.5").unwrap()).unwrap());
+        let e4 = cli::Engine::shared("c9400", Release::parse("17.5").unwrap());
         let mut s = shell::Session::new(
-            &e4,
+            e4,
             device::Device::new(platform::parse_stack("1=C9400-LC-48U,3=C9400-SUP-1XL").unwrap()),
         );
         s.type_line("enable");
@@ -4033,7 +4033,7 @@ mod show_tests {
     #[test]
     fn a_pipe_filters_an_exec_command_s_output() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         assert_eq!(
             s.type_line("show running-config | include hostname").0,
             ["hostname lab1"]
@@ -4076,7 +4076,7 @@ mod show_tests {
     #[test]
     fn show_interfaces_status_vlan_brief_and_ip_interface_brief_follow_the_configuration() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         let status = s.type_line("show interfaces status").0;
         assert_eq!(
             status[1],
@@ -4126,7 +4126,7 @@ mod show_tests {
     #[test]
     fn show_etherchannel_summary_lists_each_bundle_down() {
         let e = engine();
-        let mut s = session(&e);
+        let mut s = session(e);
         let out = s.type_line("show etherchannel summary").0;
         assert_eq!(
             out[0],
@@ -4150,9 +4150,9 @@ mod show_tests {
     fn enable_on_a_supervisor_qsfp_port_runs_it_and_turns_off_ports_1_to_4() {
         // Supervisor Module Installation Note: `enable` under FortyGigabitEthernet3/0/9
         let r = Release::parse("17.15").unwrap();
-        let e = cli::Engine::new(grammars::grammar("c9400", r).unwrap());
+        let e = cli::Engine::shared("c9400", r);
         let st = platform::parse_stack("1=C9400-LC-48T,3=C9400-SUP-1XL,4=C9400-SUP-1XL").unwrap();
-        let mut s = shell::Session::new(&e, device::Device::new(st));
+        let mut s = shell::Session::new(e, device::Device::new(st));
         let status = |s: &mut shell::Session<'_>, port: &str| {
             let out = s.type_line("show interfaces status").0;
             out.iter()

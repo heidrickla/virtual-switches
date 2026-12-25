@@ -1602,14 +1602,14 @@ mod tests {
     use super::*;
     use crate::cli::Engine;
     use crate::release::Release;
-    use crate::{check, grammars, lab, platform, release, shell};
+    use crate::{check, lab, platform, release, shell};
 
-    fn engine() -> Engine {
-        Engine::new(grammars::grammar("c9300", release::DEFAULT).unwrap())
+    fn engine() -> &'static Engine {
+        Engine::shared("c9300", release::DEFAULT)
     }
 
-    fn classic() -> Engine {
-        Engine::new(grammars::grammar("c2960", Release::parse("15.0(2)SE").unwrap()).unwrap())
+    fn classic() -> &'static Engine {
+        Engine::shared("c2960", Release::parse("15.0(2)SE").unwrap())
     }
 
     fn mac(last: u8) -> stp::Mac {
@@ -1674,7 +1674,7 @@ mod tests {
     #[test]
     fn a_c9300_alone_runs_vlan_1_on_its_application_port_and_with_it_shut_runs_none() {
         let e = engine();
-        let mut s = switch(&e, T, RAPID, 1);
+        let mut s = switch(e, T, RAPID, 1);
         assert_eq!(
             shown(&mut s, "show spanning-tree"),
             [
@@ -1703,7 +1703,7 @@ mod tests {
             ["Spanning tree default pathcost method used is long"]
         );
         let mut s = switch(
-            &e,
+            e,
             T,
             &format!("{RAPID}interface AppGigabitEthernet1/0/1\nshutdown\n"),
             1,
@@ -1718,7 +1718,7 @@ mod tests {
     fn a_redundant_pair_blocks_the_far_bridge_s_second_port_and_names_its_root_port() {
         let e = engine();
         let (mut b, r) = lab(
-            &e,
+            e,
             &[(T, RAPID, 1), (T, RAPID, 2)],
             &[("a:Gi1/0/1", "b:Gi1/0/1"), ("a:Gi1/0/2", "b:Gi1/0/2")],
         );
@@ -1777,7 +1777,7 @@ mod tests {
     fn a_priority_cost_or_shutdown_typed_in_the_shell_changes_the_tree_at_once() {
         let e = engine();
         let (mut b, _) = lab(
-            &e,
+            e,
             &[(T, RAPID, 1), (T, RAPID, 2)],
             &[("a:Gi1/0/1", "b:Gi1/0/1"), ("a:Gi1/0/2", "b:Gi1/0/2")],
         );
@@ -1819,7 +1819,7 @@ mod tests {
     fn a_triangle_blocks_the_highest_bridge_s_port_toward_the_second() {
         let e = engine();
         let (mut b, _) = lab(
-            &e,
+            e,
             &[(T, RAPID, 1), (T, RAPID, 2), (T, RAPID, 3)],
             &[
                 ("a:Gi1/0/1", "b:Gi1/0/1"),
@@ -1850,7 +1850,7 @@ mod tests {
             "{RAPID}interface range GigabitEthernet1/0/1 - 2\nchannel-group 1 mode active\n"
         );
         let (mut b, r) = lab(
-            &e,
+            e,
             &[(T, &po, 1), (T, &po, 2)],
             &[("a:Gi1/0/1", "b:Gi1/0/1"), ("a:Gi1/0/2", "b:Gi1/0/2")],
         );
@@ -1872,7 +1872,7 @@ mod tests {
         let filter =
             format!("{RAPID}interface GigabitEthernet1/0/2\nspanning-tree bpdufilter enable\n");
         let (mut b, r) = lab(
-            &e,
+            e,
             &[(T, &filter, 1), (T, &filter, 2)],
             &[("a:Gi1/0/1", "b:Gi1/0/1"), ("a:Gi1/0/2", "b:Gi1/0/2")],
         );
@@ -1891,7 +1891,7 @@ mod tests {
         );
         // filtering one end only is no finding
         let (_, r) = lab(
-            &e,
+            e,
             &[(T, &filter, 1), (T, RAPID, 2)],
             &[("a:Gi1/0/1", "b:Gi1/0/1"), ("a:Gi1/0/2", "b:Gi1/0/2")],
         );
@@ -1907,7 +1907,7 @@ mod tests {
         let guard =
             format!("{RAPID}interface GigabitEthernet1/0/3\nspanning-tree bpduguard enable\n");
         let (mut b, _) = lab(
-            &e,
+            e,
             &[(T, &guard, 1), (T, RAPID, 2)],
             &[("a:Gi1/0/3", "b:Gi1/0/3")],
         );
@@ -1947,7 +1947,7 @@ mod tests {
         let e = engine();
         let trunks = "vlan 10\ninterface range GigabitEthernet1/0/1 - 2\nswitchport mode trunk\nswitchport trunk allowed vlan 1,10\n";
         let (mut b, _) = lab(
-            &e,
+            e,
             &[
                 (T, &format!("{RAPID}{trunks}"), 1),
                 (
@@ -1976,7 +1976,7 @@ mod tests {
     fn pvst_prints_ieee_and_a_rapid_pvst_port_facing_it_prints_peer_stp() {
         let e = engine();
         let (mut b, _) = lab(
-            &e,
+            e,
             &[(T, "spanning-tree mode pvst\n", 1), (T, RAPID, 2)],
             &[("a:Gi1/0/1", "b:Gi1/0/1")],
         );
@@ -1996,7 +1996,7 @@ mod tests {
     #[test]
     fn ios_xe_and_classic_ios_lay_out_the_summary_each_its_own_way() {
         let e = engine();
-        let mut s = switch(&e, T, RAPID, 1);
+        let mut s = switch(e, T, RAPID, 1);
         assert_eq!(
             shown(&mut s, "show spanning-tree summary"),
             [
@@ -2022,7 +2022,7 @@ mod tests {
         let c = classic();
         let g = "WS-C2960G-8TC-L";
         let (mut b, _) = lab(
-            &c,
+            c,
             &[(g, "", 0x10), (g, "", 0x20)],
             &[("a:Gi0/1", "b:Gi0/1"), ("a:Gi0/2", "b:Gi0/2")],
         );
@@ -2106,10 +2106,9 @@ mod tests {
             "BackboneFast                            is disabled",
         ];
         for (release, want) in [("15.2(2)E", &old[..]), ("15.2(7)E", &new[..])] {
-            let e =
-                Engine::new(grammars::grammar("c2960x", Release::parse(release).unwrap()).unwrap());
+            let e = Engine::shared("c2960x", Release::parse(release).unwrap());
             let stack = crate::platform::parse_stack("WS-C2960X-24PS-L").unwrap();
-            let mut s = crate::shell::Session::new(&e, Device::new(stack));
+            let mut s = crate::shell::Session::new(e, Device::new(stack));
             for l in [
                 "enable",
                 "configure terminal",
@@ -2138,7 +2137,7 @@ mod tests {
     #[test]
     fn a_shell_edit_reaches_the_bridge_table_and_root_primary_is_stored_as_its_priority() {
         let e = engine();
-        let mut s = switch(&e, T, RAPID, 1);
+        let mut s = switch(e, T, RAPID, 1);
         s.type_line("configure terminal");
         s.type_line("vlan 10");
         s.type_line("exit");
@@ -2158,7 +2157,7 @@ mod tests {
     #[test]
     fn the_vtp_device_id_is_the_base_mac() {
         let e = engine();
-        let s = switch(&e, T, RAPID, 0x2a);
+        let s = switch(e, T, RAPID, 0x2a);
         assert!(
             crate::show::vtp_status(&s.device)
                 .contains(&"Device ID                       : 0011.2233.442a".to_string())
@@ -2171,7 +2170,7 @@ mod tests {
         let config = format!(
             "{RAPID}mac address-table aging-time 600\ninterface AppGigabitEthernet1/0/1\nspanning-tree link-type shared\n"
         );
-        let mut s = switch(&e, T, &config, 1);
+        let mut s = switch(e, T, &config, 1);
         let out = shown(&mut s, "show spanning-tree");
         assert_eq!(out[11], "             Aging Time  600 sec");
         assert_eq!(
@@ -2181,7 +2180,7 @@ mod tests {
         let guard =
             format!("{RAPID}interface GigabitEthernet1/0/3\nspanning-tree bpduguard enable\n");
         let (mut b, _) = lab(
-            &e,
+            e,
             &[(T, &guard, 1), (T, "spanning-tree mode mst\n", 2)],
             &[("a:Gi1/0/3", "b:Gi1/0/3")],
         );
@@ -2202,7 +2201,7 @@ mod tests {
     fn one_mst_region_prints_its_instances_and_its_configuration() {
         let e = engine();
         let (mut b, _) = lab(
-            &e,
+            e,
             &[(T, REGION, 1), (T, REGION, 2)],
             &[("a:Gi1/0/1", "b:Gi1/0/1"), ("a:Gi1/0/2", "b:Gi1/0/2")],
         );
@@ -2292,7 +2291,7 @@ mod tests {
             (filtered, "loop", "*LOOP_Inc", "Loop Inconsistent"),
         ] {
             let (mut b, _) = lab(
-                &e,
+                e,
                 &[(T, &a, 1), (T, &guarded(kind), 2)],
                 &[("a:Gi1/0/1", "b:Gi1/0/1")],
             );
@@ -2323,7 +2322,7 @@ mod tests {
             "{RAPID}spanning-tree pathcost method short\ninterface GigabitEthernet1/0/1\nspeed 100\nduplex half\n"
         );
         let (mut b, _) = lab(
-            &e,
+            e,
             &[(T, RAPID, 1), (T, &short, 2)],
             &[("a:Gi1/0/1", "b:Gi1/0/1"), ("a:Gi1/0/2", "b:Gi1/0/2")],
         );
@@ -2346,7 +2345,7 @@ mod tests {
     fn a_port_keeps_the_cost_of_the_speed_no_speed_cleared_until_given_another() {
         let e = engine();
         let (mut b, _) = lab(
-            &e,
+            e,
             &[(T, RAPID, 1), (T, RAPID, 2)],
             &[("a:Gi1/0/1", "b:Gi1/0/1"), ("a:Gi1/0/2", "b:Gi1/0/2")],
         );
@@ -2382,7 +2381,7 @@ mod tests {
         let e = engine();
         let root = format!("{RAPID}spanning-tree vlan 1 priority 4096\n");
         let (mut b, _) = lab(
-            &e,
+            e,
             &[(T, &root, 1), (T, RAPID, 2)],
             &[("a:Gi1/0/1", "b:Gi1/0/1")],
         );
@@ -2412,7 +2411,7 @@ mod tests {
     #[test]
     fn the_messages_for_a_port_and_a_vlan_spanning_tree_does_not_run() {
         let e = engine();
-        let mut s = switch(&e, T, RAPID, 1);
+        let mut s = switch(e, T, RAPID, 1);
         assert_eq!(
             shown(&mut s, "show spanning-tree interface Gi1/0/5"),
             [
@@ -2437,7 +2436,7 @@ mod tests {
             lab::Built {
                 name: "a".into(),
                 session: switch(
-                    &xe,
+                    xe,
                     T,
                     &format!(
                         "{RAPID}interface range GigabitEthernet1/0/1 - 2\nchannel-group 10 mode active\n"
@@ -2450,7 +2449,7 @@ mod tests {
             lab::Built {
                 name: "b".into(),
                 session: switch(
-                    &c,
+                    c,
                     "WS-C2960G-8TC-L",
                     "spanning-tree mode rapid-pvst\ninterface Port-channel1\ninterface range GigabitEthernet0/1 - 2\nswitchport mode trunk\nchannel-group 1 mode active\n",
                     2,
@@ -2502,7 +2501,7 @@ mod tests {
         let region =
             "spanning-tree mst configuration\nname LAB\nexit\nno spanning-tree mst configuration\n";
         let c = classic();
-        let mut s = switch(&c, "WS-C2960G-8TC-L", region, 1);
+        let mut s = switch(c, "WS-C2960G-8TC-L", region, 1);
         assert_eq!(
             shown(&mut s, "show running-config | include mst"),
             ["spanning-tree mst configuration"]
@@ -2512,7 +2511,7 @@ mod tests {
         s.type_line("end");
         assert!(shown(&mut s, "show running-config | include mst").is_empty());
         let e = engine();
-        let mut s = switch(&e, T, region, 1);
+        let mut s = switch(e, T, region, 1);
         assert!(shown(&mut s, "show running-config | include mst").is_empty());
     }
 

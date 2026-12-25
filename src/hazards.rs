@@ -550,9 +550,7 @@ mod tests {
     fn a_shorter_keyword_beside_a_hazard_s_is_listed() {
         for h in KNOWN {
             let book = crate::grammars::book(h.families.first().copied());
-            let engine = cli::Engine::new(
-                crate::grammars::grammar(book, Release::parse(h.release).unwrap()).unwrap(),
-            );
+            let engine = cli::Engine::shared(book, Release::parse(h.release).unwrap());
             let keywords: Vec<&str> = h.command.split(' ').collect();
             for (i, k) in keywords.iter().enumerate() {
                 // the books' `show interface` is IOS's `show interfaces` (output.md)

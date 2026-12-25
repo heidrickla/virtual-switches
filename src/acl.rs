@@ -404,9 +404,9 @@ mod tests {
     #[test]
     fn entries_typed_at_the_console_number_print_and_resequence_as_ios_does() {
         let r = crate::release::Release::parse("17.15").unwrap();
-        let e = crate::cli::Engine::new(crate::grammars::grammar("c9300", r).unwrap());
+        let e = crate::cli::Engine::shared("c9300", r);
         let stack = crate::platform::parse_stack("C9300-24T").unwrap();
-        let mut s = crate::shell::Session::new(&e, crate::device::Device::new(stack));
+        let mut s = crate::shell::Session::new(e, crate::device::Device::new(stack));
         for l in ["enable", "configure terminal", "ip access-list extended T1"] {
             s.type_line(l);
         }

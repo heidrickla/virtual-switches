@@ -85,9 +85,9 @@ jobs:
         run: |
           rustc --version | grep -F ' 1.98.1 '
           cargo deny --version | grep -F ' 0.20.2'
-          cargo nextest --version | grep -F ' 0.9.146'
 
-      # the crate registry and target, kept between runs keyed on the toolchain and Cargo.lock. rust-cache
+      # the crate registry and target, kept between runs keyed on the toolchain, the lockfile and Cargo.toml,
+      # whose profiles say how the dependencies are built. rust-cache
       # never hits on this runner: its cache version hashes the absolute target path, and the workspace
       # path changes every run.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -97,7 +97,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             target
-          key: ${{ runner.os }}-target-1.98.1-${{ hashFiles('Cargo.lock') }}
+          key: ${{ runner.os }}-target-1.98.1-${{ hashFiles('Cargo.lock', 'Cargo.toml') }}
 
       - name: dependencies
         timeout-minutes: 10
@@ -113,32 +113,24 @@ jobs:
         timeout-minutes: 20
         run: cargo clippy --locked --all-targets -- -D warnings
 
-      # every test, built at opt-level 1 (`ci-test` in Cargo.toml), each failure reported; then the
-      # count of tests run, which a floor holds, and the slowest
+      # every test (`ci-test` in Cargo.toml), each failure reported; then the count of tests run, which
+      # a floor holds. One process runs a binary's tests, so the corpus is read once and not by each of
+      # the 480 tests that use it. A test past 60 s is named as it runs; the step's limit ends a hang.
       - name: test
         if: github.event_name != 'schedule'
-        timeout-minutes: 40
+        timeout-minutes: 15
         run: |
-          set +e
-          cargo nextest run --locked --cargo-profile ci-test --profile ci 2>&1 | tee test.log
-          status=${PIPESTATUS[0]}
-          set -e
-          junit=target/nextest/ci/junit.xml
-          ran=$(grep -c '<testcase ' "$junit" 2>/dev/null || true)
-          echo "tests run: ${ran:-0}"
-          echo "slowest, in seconds:"
-          grep -o '<testcase name="[^"]*" classname="[^"]*"[^>]* time="[0-9.]*"' "$junit" | sed -E 's/<testcase name="([^"]*)" classname="([^"]*)".* time="([0-9.]*)"/\3 \2 \1/' | sort -rn | head -15 || true
-          test "$status" = "0"
-          test "${ran:-0}" -ge 488
+          cargo test --locked --profile ci-test --no-fail-fast 2>&1 | tee test.log
+          ran=$(awk '/^test result: ok\./ { n += $4 } END { print n + 0 }' test.log)
+          echo "tests run: $ran"
+          test "$ran" -ge 488
 
-      # the log and each test's time, kept whatever the result: the forge shows no job log
+      # the log, kept whatever the result: the forge shows no job log
       - name: test results
         if: always() && github.event_name != 'schedule'
         timeout-minutes: 5
         uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3.2.1
         with:
           name: test-results
-          path: |
-            test.log
-            target/nextest/ci/junit.xml
+          path: test.log
           retention-days: 14

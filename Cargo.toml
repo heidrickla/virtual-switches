@@ -22,12 +22,15 @@ vt100 = "0.16.2"
 [target.'cfg(windows)'.dev-dependencies]
 crossterm_winapi = "0.9.1"
 
-# The forge's test build (`cargo nextest run --cargo-profile ci-test`): the crate at opt-level 1 runs
-# the suite in about 70% of the time for about 28 s more build, measured on four CPUs; line tables
-# keep a backtrace's files and lines
+# CI's test build (`cargo test --profile ci-test`). Most of the suite's time is decompressing, parsing
+# and searching the corpus, so the dependencies are optimized; they are built once per Cargo.lock. Line
+# tables keep a backtrace's files and lines.
 [profile.ci-test]
 inherits = "dev"
 debug = "line-tables-only"
+
+[profile.ci-test.package."*"]
+opt-level = 3
 
 [profile.ci-test.package.vswitch]
 opt-level = 1

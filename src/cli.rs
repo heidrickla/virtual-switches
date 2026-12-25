@@ -748,6 +748,21 @@ impl Engine {
         Engine::with_held(grammar, held)
     }
 
+    /// The engine of a book at a release, built once for every test of the process: a session only
+    /// reads it, and building one takes about a second in a debug build.
+    #[cfg(test)]
+    pub fn shared(book: &str, release: crate::release::Release) -> &'static Engine {
+        type Built =
+            BTreeMap<(String, crate::release::Release), &'static std::sync::OnceLock<Engine>>;
+        static ALL: std::sync::Mutex<Built> = std::sync::Mutex::new(BTreeMap::new());
+        let cell = *ALL
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .entry((book.to_string(), release))
+            .or_insert_with(|| Box::leak(Box::default()));
+        cell.get_or_init(|| Engine::new(crate::grammars::grammar(book, release).unwrap()))
+    }
+
     /// An engine on these held lines, as the corpus being built gives them.
     pub fn with_held(grammar: Grammar, held: crate::live::Held) -> Self {
         let mut by_mode: BTreeMap<String, Vec<usize>> = BTreeMap::new();
@@ -2010,12 +2025,9 @@ mod tests {
     fn a_line_an_example_left_its_submode_after_enters_no_mode() {
         // the 2960-X guides' `set dscp default` then `(config-if)#`, an example that left out
         // `exit` and `interface`; a climb out of the section by `exit-address-family` still counts
-        let e = Engine::new(
-            crate::grammars::grammar(
-                "c2960x",
-                crate::release::Release::parse("15.2(7)E").unwrap(),
-            )
-            .unwrap(),
+        let e = Engine::shared(
+            "c2960x",
+            crate::release::Release::parse("15.2(7)E").unwrap(),
         );
         let Outcome::Ok(p) = e.parse("config-pmap-c", "set dscp ef") else {
             panic!("set dscp ef");
@@ -2028,10 +2040,7 @@ mod tests {
             e.grammar.commands[p.command].enters.as_deref(),
             Some("config-pmap")
         );
-        let x = Engine::new(
-            crate::grammars::grammar("c9300", crate::release::Release::parse("17.15").unwrap())
-                .unwrap(),
-        );
+        let x = Engine::shared("c9300", crate::release::Release::parse("17.15").unwrap());
         let Outcome::Ok(p) = x.parse("config-router-af", "exit-address-family") else {
             panic!("exit-address-family");
         };
